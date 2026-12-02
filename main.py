@@ -1,5 +1,7 @@
 import sys
-from PySide6.QtWidgets import QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit, QVBoxLayout, QHBoxLayout
+from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit,
+                                QVBoxLayout, QHBoxLayout, QDialog, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView)
+from task_dialog import TaskDialog
 
 
 class MainWindow(QMainWindow):
@@ -10,16 +12,30 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Task Manager")
         self.resize(1200, 800)
         self.setMinimumSize(900, 600)
+
+        self.tasks = []
         self.setup_ui()
 
     def add_task(self):
 
-        text = self.search_input.text().strip()
-        if text:
-            self.subtitle_label.setText(f"Dodano zadanie: {text}")
-            self.search_input.clear()
-        else:
-            self.subtitle_label.setText("Wpisz nazwe zadania!")
+        dialog = TaskDialog(self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            task = dialog.get_task()
+            self.tasks.append(task)
+            self.refresh_table()
+
+    def refresh_table(self):
+
+        self.tasks_table.setRowCount(0)
+        for row, task in enumerate(self.tasks):
+            self.tasks_table.insertRow(row)
+            self.tasks_table.setItem(row, 0, QTableWidgetItem(task.title))
+            self.tasks_table.setItem(row, 1, QTableWidgetItem(task.get_priority()))
+            self.tasks_table.setItem(row, 2, QTableWidgetItem(task.get_status()))
+            if task.deadline is None:
+                self.tasks_table.setItem(row, 3, QTableWidgetItem("-"))
+            else:
+                self.tasks_table.setItem(row, 3, QTableWidgetItem(task.deadline))
 
     def setup_ui(self):
 
@@ -68,19 +84,27 @@ class MainWindow(QMainWindow):
         self.sidebar_layout.addWidget(self.settings_button)
         self.sidebar_layout.addStretch()
 
+        self.tasks_table = QTableWidget()
+        self.tasks_table.setColumnCount(4)
+        self.tasks_table.setRowCount(0)
+        self.tasks_table.setHorizontalHeaderLabels(["Nazwa zadania", "Priorytet", "Status", "Termin"])
+        self.tasks_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.tasks_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.tasks_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.tasks_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.tasks_table.verticalHeader().setVisible(False)
+
         self.content_layout = QVBoxLayout(self.content_widget)
         self.content_layout.addWidget(self.title_label)
         self.content_layout.addWidget(self.subtitle_label)
         self.content_layout.addLayout(self.toolbar_layout)
-        self.content_layout.addStretch()
+        self.content_layout.addWidget(self.tasks_table)
 
         self.main_layout = QHBoxLayout(self.central_widget)
         self.main_layout.setContentsMargins(30, 20, 30 ,20)
         self.main_layout.setSpacing(15)
         self.main_layout.addWidget(self.sidebar_widget)
         self.main_layout.addWidget(self.content_widget)
-
-
 
 
 if __name__ == "__main__":
