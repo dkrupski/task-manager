@@ -1,5 +1,5 @@
 import sys
-from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit,
+from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit, QMessageBox,
                                 QVBoxLayout, QHBoxLayout, QDialog, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView)
 from task_dialog import TaskDialog
 
@@ -37,6 +37,23 @@ class MainWindow(QMainWindow):
             else:
                 self.tasks_table.setItem(row, 3, QTableWidgetItem(task.deadline))
 
+    def edit_task(self):
+
+        row = self.tasks_table.currentRow()
+        if row == -1:
+            QMessageBox.warning(self, "Blad", "Wybierz zadanie do edycji!")
+        else:
+            task = self.tasks[row]
+            dialog = TaskDialog(self, task)
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                updated_task = dialog.get_task()
+                task.title = updated_task.title
+                task.description = updated_task.description
+                task.change_priority(updated_task.get_priority())
+                task.deadline = updated_task.deadline
+
+                self.refresh_table()
+
     def setup_ui(self):
 
         self.central_widget = QWidget()
@@ -72,8 +89,15 @@ class MainWindow(QMainWindow):
 
         self.settings_button = QPushButton("Ustawienia")
 
+        self.edit_button = QPushButton("Edytuj zadanie")
+        self.edit_button.setFixedHeight(40)
+        self.edit_button.setFixedWidth(160)
+        self.edit_button.clicked.connect(self.edit_task)
+
+
         self.toolbar_layout = QHBoxLayout()
         self.toolbar_layout.addWidget(self.search_input)
+        self.toolbar_layout.addWidget(self.edit_button)
         self.toolbar_layout.addWidget(self.add_button)
 
         self.sidebar_layout = QVBoxLayout(self.sidebar_widget)

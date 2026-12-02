@@ -5,9 +5,10 @@ from task import Task
 
 class TaskDialog(QDialog):
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, task=None):
 
         super().__init__(parent)
+        self.task = task
         self.setWindowTitle("Dodaj zadanie")
         self.resize(450, 400)
         self.setMinimumSize(400, 350)
@@ -68,6 +69,9 @@ class TaskDialog(QDialog):
 
         self.main_layout.addLayout(self.button_layout)
 
+        if self.task is not None:
+            self.load_task()
+
     def validate_form(self):
 
         if not self.name_input.text().strip():
@@ -91,3 +95,15 @@ class TaskDialog(QDialog):
             deadline=deadline
         )
 
+    def load_task(self):
+
+        self.setWindowTitle("Edytuj zadanie")
+        self.title_label.setText("Edytuj zadanie")
+        self.save_button.setText("Zapisz zmiany")
+        self.name_input.setText(self.task.title)
+        self.description_input.setPlainText(self.task.description)
+        self.priority_input.setCurrentText(self.task.get_priority())
+        if self.task.deadline is not None:
+            self.deadline_checkbox.setChecked(True) 
+            date = QDate.fromString(self.task.deadline, "yyyy-MM-dd")
+            self.deadline_input.setDate(date)
