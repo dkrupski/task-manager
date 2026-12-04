@@ -1,6 +1,7 @@
 import sys
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit, QMessageBox,
-                                QVBoxLayout, QHBoxLayout, QDialog, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView)
+                                QVBoxLayout, QHBoxLayout, QDialog, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
+                                QInputDialog)
 from task_dialog import TaskDialog
 
 
@@ -70,6 +71,29 @@ class MainWindow(QMainWindow):
                 self.tasks.pop(row)
                 self.refresh_table()
 
+    def change_task_status(self):
+
+        statuses = ["Nowe", "W trakcie", "Gotowe"]
+
+        row = self.tasks_table.currentRow()
+
+        if row == -1:
+            QMessageBox.warning(self, "Blad", "Wybierz zadanie do zmiany statusu!")
+        else:
+            task = self.tasks[row]
+            current_status = task.get_status()
+            index = statuses.index(current_status)
+            new_status, ok = QInputDialog.getItem(
+                self,
+                "Wybor statusu",
+                "Wybierz status",
+                statuses,
+                index,
+                False
+            )
+            if ok:
+                task.change_status(new_status)
+                self.refresh_table()
 
     def setup_ui(self):
 
@@ -116,9 +140,14 @@ class MainWindow(QMainWindow):
         self.delete_button.setFixedWidth(160)
         self.delete_button.clicked.connect(self.delete_task)
 
+        self.status_button = QPushButton("Zmien status")
+        self.status_button.setFixedHeight(40)
+        self.status_button.setFixedWidth(160)
+        self.status_button.clicked.connect(self.change_task_status)
 
         self.toolbar_layout = QHBoxLayout()
         self.toolbar_layout.addWidget(self.search_input)
+        self.toolbar_layout.addWidget(self.status_button)
         self.toolbar_layout.addWidget(self.delete_button)
         self.toolbar_layout.addWidget(self.edit_button)
         self.toolbar_layout.addWidget(self.add_button)
