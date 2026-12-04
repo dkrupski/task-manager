@@ -54,6 +54,23 @@ class MainWindow(QMainWindow):
 
                 self.refresh_table()
 
+    def delete_task(self):
+
+        row = self.tasks_table.currentRow()
+        if row == -1:
+            QMessageBox.warning(self, "Blad", "Wybierz zadanie do usuniecia!")
+        else:
+            task = self.tasks[row]
+            answer = QMessageBox.question(self, 
+                                          "Potwierdzenie",
+                                          f"Czy na pewno chcesz usunac {task.title}?",
+                                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                                          QMessageBox.StandardButton.No)
+            if answer == QMessageBox.StandardButton.Yes:
+                self.tasks.pop(row)
+                self.refresh_table()
+
+
     def setup_ui(self):
 
         self.central_widget = QWidget()
@@ -94,9 +111,15 @@ class MainWindow(QMainWindow):
         self.edit_button.setFixedWidth(160)
         self.edit_button.clicked.connect(self.edit_task)
 
+        self.delete_button = QPushButton("Usun zadanie")
+        self.delete_button.setFixedHeight(40)
+        self.delete_button.setFixedWidth(160)
+        self.delete_button.clicked.connect(self.delete_task)
+
 
         self.toolbar_layout = QHBoxLayout()
         self.toolbar_layout.addWidget(self.search_input)
+        self.toolbar_layout.addWidget(self.delete_button)
         self.toolbar_layout.addWidget(self.edit_button)
         self.toolbar_layout.addWidget(self.add_button)
 
