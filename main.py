@@ -3,6 +3,7 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPush
                                 QVBoxLayout, QHBoxLayout, QDialog, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
                                 QInputDialog)
 from task_dialog import TaskDialog
+from database import Database
 
 
 class MainWindow(QMainWindow):
@@ -14,6 +15,8 @@ class MainWindow(QMainWindow):
         self.resize(1200, 800)
         self.setMinimumSize(900, 600)
 
+        self.db = Database()
+
         self.tasks = []
         self.setup_ui()
 
@@ -22,6 +25,7 @@ class MainWindow(QMainWindow):
         dialog = TaskDialog(self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             task = dialog.get_task()
+            self.db.add_task(task)
             self.tasks.append(task)
             self.refresh_table()
 

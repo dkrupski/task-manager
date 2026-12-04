@@ -1,4 +1,5 @@
 import sqlite3
+from task import Task
 
 
 class Database():
@@ -29,15 +30,27 @@ class Database():
         """)
         self.connection.commit()
 
+    def add_task(self, task):
+
+        self.cursor.execute("INSERT INTO tasks (title, description, priority, status, deadline) VALUES (?, ?, ?, ?, ?)",
+                            (task.title, task.description, task.get_priority(), task.get_status(), task.deadline)
+        )
+        self.connection.commit()
+        task_id = self.cursor.lastrowid
+
+        return task_id
+
 
 if __name__ == "__main__":
     db = Database()
-    db.cursor.execute("PRAGMA table_info(tasks)")
-    result = db.cursor.fetchall()
 
-    for row in result:
-        print(row)
+    task = Task("Nauka SQLite", "Test metody add_task", "Wysoki", "W trakcie", "2026-12-10")
 
+    
+
+    task_id = db.add_task(task)
+
+    print("Zadanie zapisane w bazie danych", task_id)
     db.close()
 
 
