@@ -17,15 +17,16 @@ class MainWindow(QMainWindow):
 
         self.db = Database()
 
-        self.tasks = []
+        self.tasks = self.db.get_tasks()
         self.setup_ui()
+        self.refresh_table()
 
     def add_task(self):
 
         dialog = TaskDialog(self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             task = dialog.get_task()
-            self.db.add_task(task)
+            task.task_id = self.db.add_task(task)
             self.tasks.append(task)
             self.refresh_table()
 

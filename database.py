@@ -40,17 +40,32 @@ class Database():
 
         return task_id
 
+    def get_tasks(self):
+
+        self.cursor.execute("SELECT * FROM tasks")
+        results = self.cursor.fetchall()
+
+        tasks = []
+
+        for row in results:
+            task = Task(
+                task_id=row[0],
+                title=row[1],
+                description=row[2],
+                priority=row[3],
+                status=row[4],
+                deadline=row[5]
+            )
+            tasks.append(task)
+
+        return tasks
 
 if __name__ == "__main__":
     db = Database()
+    tasks = db.get_tasks()
 
-    task = Task("Nauka SQLite", "Test metody add_task", "Wysoki", "W trakcie", "2026-12-10")
-
-    
-
-    task_id = db.add_task(task)
-
-    print("Zadanie zapisane w bazie danych", task_id)
+    for task in tasks:
+        print(f"{task.task_id} | {task.title}")
     db.close()
 
 

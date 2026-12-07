@@ -1,6 +1,6 @@
 class Task:
 
-    def __init__(self, title, description="", priority="Niski", status="Nowe", deadline=None):
+    def __init__(self, title, description="", priority="Niski", status="Nowe", deadline=None, task_id=None):
         self.title = title
         self.description = description
         self.__priority = "Niski"
@@ -8,6 +8,7 @@ class Task:
         self.__status = "Nowe"
         self.change_status(status)
         self.deadline = deadline
+        self.task_id = task_id
 
     def complete(self):
         self.change_status("Gotowe")
