@@ -2,6 +2,7 @@ import sys
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit, QMessageBox,
                                 QVBoxLayout, QHBoxLayout, QDialog, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
                                 QInputDialog)
+from PySide6.QtGui import QColor
 from task_dialog import TaskDialog
 from database import Database
 
@@ -32,12 +33,23 @@ class MainWindow(QMainWindow):
 
     def refresh_table(self):
 
+        priority_colors = {
+                        "Niski": "#16a34a",
+                        "Sredni": "#d97706",
+                        "Wysoki": "#dc2626"
+                    }
+
         self.tasks_table.setRowCount(0)
         for row, task in enumerate(self.tasks):
             self.tasks_table.insertRow(row)
             self.tasks_table.setItem(row, 0, QTableWidgetItem(task.title))
-            self.tasks_table.setItem(row, 1, QTableWidgetItem(task.get_priority()))
+
+            priority_item = QTableWidgetItem(task.get_priority())
+            priority_item.setForeground(QColor(priority_colors[task.get_priority()]))
+            self.tasks_table.setItem(row, 1, priority_item)
+
             self.tasks_table.setItem(row, 2, QTableWidgetItem(task.get_status()))
+
             if task.deadline is None:
                 self.tasks_table.setItem(row, 3, QTableWidgetItem("-"))
             else:
@@ -104,6 +116,31 @@ class MainWindow(QMainWindow):
                 self.db.update_task(task)
                 self.refresh_table()
 
+    def change_task_priority(self):
+
+        priorities = ["Niski", "Sredni", "Wysoki"]
+
+        row = self.tasks_table.currentRow()
+
+        if row == -1:
+            QMessageBox.warning(self, "Blad", "Wybierz zadanie do zmiany priorytetu!")
+        else:
+            task = self.tasks[row]
+            current_priority = task.get_priority()
+            index = priorities.index(current_priority)
+            new_priority, ok = QInputDialog.getItem(
+                self,
+                "Wybor priorytetu",
+                "Wybierz priorytet",
+                priorities,
+                index,
+                False
+            )
+            if ok:
+                task.change_priority(new_priority)
+                self.db.update_task(task)
+                self.refresh_table()
+
     def closeEvent(self, event):
 
         self.db.close()
@@ -160,8 +197,14 @@ class MainWindow(QMainWindow):
         self.status_button.setFixedWidth(160)
         self.status_button.clicked.connect(self.change_task_status)
 
+        self.priority_button = QPushButton("Zmien priorytet")
+        self.priority_button.setFixedHeight(40)
+        self.priority_button.setFixedWidth(160)
+        self.priority_button.clicked.connect(self.change_task_priority)
+
         self.toolbar_layout = QHBoxLayout()
         self.toolbar_layout.addWidget(self.search_input)
+        self.toolbar_layout.addWidget(self.priority_button)
         self.toolbar_layout.addWidget(self.status_button)
         self.toolbar_layout.addWidget(self.delete_button)
         self.toolbar_layout.addWidget(self.edit_button)
