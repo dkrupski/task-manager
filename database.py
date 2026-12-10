@@ -60,12 +60,47 @@ class Database():
 
         return tasks
 
+    def update_task(self, task):
+
+        self.cursor.execute("""
+            UPDATE tasks
+            SET title=?,
+                description=?,
+                priority=?,
+                status=?,
+                deadline=?
+            WHERE id=?;
+            """,
+            (task.title, task.description, task.get_priority(), task.get_status(), task.deadline, task.task_id)
+            )
+        self.connection.commit()
+
+    def delete_task(self, task_id):
+
+        self.cursor.execute("DELETE FROM tasks WHERE id=?", (task_id,))
+        self.connection.commit()
+
 if __name__ == "__main__":
-    db = Database()
+    db = Database(":memory:")
+
+    task = Task(title="Zadanie testowe")
+    task.task_id = db.add_task(task)
+
+    task.title = "Zadanie po edycji"
+    task.change_priority("Wysoki")
+
+    db.update_task(task)
+
     tasks = db.get_tasks()
 
-    for task in tasks:
-        print(f"{task.task_id} | {task.title}")
+    for saved_task in tasks:
+        print(f"{saved_task.task_id} | {saved_task.title} | {saved_task.get_priority()}")
+
+    db.delete_task(task.task_id)
+    tasks = db.get_tasks()
+
+    print(f"Liczba zadan po usunieciu: {len(tasks)}")
+
     db.close()
 
 

@@ -57,6 +57,7 @@ class MainWindow(QMainWindow):
                 task.description = updated_task.description
                 task.change_priority(updated_task.get_priority())
                 task.deadline = updated_task.deadline
+                self.db.update_task(task)
 
                 self.refresh_table()
 
@@ -73,8 +74,10 @@ class MainWindow(QMainWindow):
                                           QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                           QMessageBox.StandardButton.No)
             if answer == QMessageBox.StandardButton.Yes:
+                self.db.delete_task(task.task_id)
                 self.tasks.pop(row)
                 self.refresh_table()
+                
 
     def change_task_status(self):
 
@@ -98,7 +101,14 @@ class MainWindow(QMainWindow):
             )
             if ok:
                 task.change_status(new_status)
+                self.db.update_task(task)
                 self.refresh_table()
+
+    def closeEvent(self, event):
+
+        self.db.close()
+        
+        super().closeEvent(event)
 
     def setup_ui(self):
 
