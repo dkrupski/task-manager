@@ -1,3 +1,6 @@
+from datetime import date
+
+
 class Task:
 
     def __init__(self, title, description="", priority="Niski", status="Nowe", deadline=None, task_id=None):
@@ -34,6 +37,17 @@ class Task:
     def display_info(self):
         print(f"{self.title} | {self.description} | {self.__priority} | {self.__status} | {self.deadline}")
 
+    def is_overdue(self):
+
+        if self.deadline is None:
+            return False
+        elif self.get_status() == "Gotowe":
+            return False
+        
+        formatted_date = date.fromisoformat(self.deadline)
+        today = date.today()
+
+        return formatted_date < today
 
 if __name__ == "__main__":
     task2 = Task(priority="Wysoki", title="Nauka SQL")

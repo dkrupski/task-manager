@@ -41,8 +41,21 @@ class MainWindow(QMainWindow):
                         "Wysoki": "#dc2626"
                     }
 
+        priority_order = {
+                        "Niski": 1,
+                        "Sredni": 2,
+                        "Wysoki": 3
+                    }
+
+        status_order = {
+                        "Nowe": 1,
+                        "W trakcie": 2,
+                        "Gotowe": 3
+                    }
+
         selected_priority = self.priority_filter.currentText()
         selected_status = self.status_filter.currentText()
+        selected_sort = self.sort_input.currentText()
         search_text = self.search_input.text().strip().lower()
 
         filtered_tasks = []
@@ -56,7 +69,37 @@ class MainWindow(QMainWindow):
             if matches_search and matches_priority and matches_status:
                 filtered_tasks.append(task)
 
+        if selected_sort == "Nazwa A-Z":
+            filtered_tasks = sorted(filtered_tasks, key=lambda task: task.title.lower())
+        elif selected_sort == "Nazwa Z-A":
+            filtered_tasks = sorted(filtered_tasks, key=lambda task: task.title.lower(), reverse=True)
+        elif selected_sort == "Priorytet rosnaco":
+            filtered_tasks = sorted(filtered_tasks, key=lambda task: priority_order[task.get_priority()])
+        elif selected_sort == "Priorytet malejaco":
+            filtered_tasks = sorted(filtered_tasks, key=lambda task: priority_order[task.get_priority()], reverse=True)
+        elif selected_sort == "Status":
+            filtered_tasks = sorted(filtered_tasks, key=lambda task: status_order[task.get_status()])
+        elif selected_sort in ["Termin rosnaco", "Termin malejaco"]:
+            
+            with_deadlines = []
+            without_deadlines = []
+
+            for task in filtered_tasks:
+                if task.deadline is None:
+                    without_deadlines.append(task)
+                else:
+                    with_deadlines.append(task)
+
+            if selected_sort == "Termin rosnaco":
+                with_deadlines = sorted(with_deadlines, key=lambda task: task.deadline)
+            else:
+                with_deadlines = sorted(with_deadlines, key=lambda task: task.deadline, reverse=True)
+
+            filtered_tasks = with_deadlines + without_deadlines
+
         self.tasks_table.setRowCount(0)
+
+        overdue_count = 0
 
         for row, task in enumerate(filtered_tasks):
             self.tasks_table.insertRow(row)
@@ -76,9 +119,14 @@ class MainWindow(QMainWindow):
             else:
                 data = date.fromisoformat(task.deadline)
                 formatted_date = data.strftime("%d.%m.%Y")
-                self.tasks_table.setItem(row, 3, QTableWidgetItem(formatted_date))
+                deadline_item = QTableWidgetItem(formatted_date)
+                if task.is_overdue():
+                    overdue_count += 1
+                    deadline_item.setForeground(QColor("#dc2626"))
+                    deadline_item.setText(f"{formatted_date} (Po terminie)")
+                self.tasks_table.setItem(row, 3, deadline_item)
 
-        self.tasks_count_label.setText(f"Wyswietlono {len(filtered_tasks)} z {len(self.tasks)} zadan.")
+        self.tasks_count_label.setText(f"Wyswietlono {len(filtered_tasks)} z {len(self.tasks)} zadan. | Po terminie: {overdue_count}")
 
     def edit_task(self):
 
@@ -355,11 +403,27 @@ class MainWindow(QMainWindow):
         self.status_filter.setMinimumWidth(120)
         self.status_filter.currentTextChanged.connect(self.refresh_table)
 
+        self.sort_input = QComboBox()
+        self.sort_input.addItems([
+                                "Domyslnie",
+                                "Nazwa A-Z",
+                                "Nazwa Z-A",
+                                "Priorytet rosnaco",
+                                "Priorytet malejaco",
+                                "Status",
+                                "Termin rosnaco",
+                                "Termin malejaco"
+                                ])
+        self.sort_input.setFixedHeight(40)
+        self.sort_input.setMinimumWidth(160)
+        self.sort_input.currentTextChanged.connect(self.refresh_table)
+
         self.toolbar_layout = QHBoxLayout()
         self.toolbar_layout.addWidget(self.search_input)
         self.toolbar_layout.addWidget(self.priority_filter)
         self.toolbar_layout.addWidget(self.status_filter)
         self.toolbar_layout.addWidget(self.reset_filters_button)
+        self.toolbar_layout.addWidget(self.sort_input)
         self.toolbar_layout.addWidget(self.priority_button)
         self.toolbar_layout.addWidget(self.status_button)
         self.toolbar_layout.addWidget(self.delete_button)
