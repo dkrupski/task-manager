@@ -1,10 +1,12 @@
 import sys
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit, QMessageBox,
                                 QVBoxLayout, QHBoxLayout, QDialog, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
-                                QInputDialog)
-from PySide6.QtGui import QColor
+                                QInputDialog, QStackedWidget, QCalendarWidget)
+from PySide6.QtGui import QColor, QTextCharFormat
+from PySide6.QtCore import QDate
 from task_dialog import TaskDialog
 from database import Database
+from datetime import date
 
 
 class MainWindow(QMainWindow):
@@ -53,7 +55,9 @@ class MainWindow(QMainWindow):
             if task.deadline is None:
                 self.tasks_table.setItem(row, 3, QTableWidgetItem("-"))
             else:
-                self.tasks_table.setItem(row, 3, QTableWidgetItem(task.deadline))
+                data = date.fromisoformat(task.deadline)
+                formatted_date = data.strftime("%d.%m.%Y")
+                self.tasks_table.setItem(row, 3, QTableWidgetItem(formatted_date))
 
     def edit_task(self):
 
@@ -147,6 +151,52 @@ class MainWindow(QMainWindow):
         
         super().closeEvent(event)
 
+    def show_tasks(self):
+
+        self.stacked_widget.setCurrentIndex(0)
+
+    def show_calendar(self):
+
+        self.stacked_widget.setCurrentIndex(1)
+        self.refresh_calendar_tasks()
+        self.highlight_calendar_dates()
+
+    def refresh_calendar_tasks(self):
+
+        selected_date = self.calendar.selectedDate().toString("yyyy-MM-dd")
+        formatted_date = self.calendar.selectedDate().toString("dd.MM.yyyy")
+
+        self.calendar_tasks_label.setText(f"Zadania na dzien {formatted_date}")
+
+        filtered_tasks = []
+
+        for task in self.tasks:
+            if task.deadline == selected_date:
+                filtered_tasks.append(task)
+
+        self.calendar_tasks_table.setRowCount(0)
+
+        for row, task in enumerate(filtered_tasks):
+            self.calendar_tasks_table.insertRow(row)
+            self.calendar_tasks_table.setItem(row, 0, QTableWidgetItem(task.title))
+            self.calendar_tasks_table.setItem(row, 1, QTableWidgetItem(task.get_priority()))
+            self.calendar_tasks_table.setItem(row, 2, QTableWidgetItem(task.get_status()))
+
+    def highlight_calendar_dates(self):
+
+        self.calendar.setDateTextFormat(QDate(), QTextCharFormat())
+
+        date_format = QTextCharFormat()
+        date_format.setBackground(QColor("#dbeafe"))
+        date_format.setForeground(QColor("#1d4ed8"))
+
+        for task in self.tasks:
+            if task.deadline is not None:
+                formatted_date = QDate.fromString(task.deadline, "yyyy-MM-dd")
+
+                if formatted_date.isValid():
+                    self.calendar.setDateTextFormat(formatted_date, date_format)
+
     def setup_ui(self):
 
         self.central_widget = QWidget()
@@ -157,11 +207,47 @@ class MainWindow(QMainWindow):
 
         self.content_widget = QWidget()
 
+        self.calendar_widget = QWidget()
+
+        self.tasks_table = QTableWidget()
+        self.tasks_table.setColumnCount(4)
+        self.tasks_table.setRowCount(0)
+        self.tasks_table.setHorizontalHeaderLabels(["Nazwa zadania", "Priorytet", "Status", "Termin"])
+        self.tasks_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.tasks_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.tasks_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.tasks_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.tasks_table.verticalHeader().setVisible(False)
+
+        self.calendar_tasks_table = QTableWidget()
+        self.calendar_tasks_table.setColumnCount(3)
+        self.calendar_tasks_table.setRowCount(0)
+        self.calendar_tasks_table.setHorizontalHeaderLabels(["Nazwa zadania", "Priorytet", "Status"])
+        self.calendar_tasks_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.calendar_tasks_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.calendar_tasks_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.calendar_tasks_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.calendar_tasks_table.verticalHeader().setVisible(False)
+
+        self.stacked_widget = QStackedWidget()
+        self.stacked_widget.addWidget(self.content_widget)
+        self.stacked_widget.addWidget(self.calendar_widget)
+        self.stacked_widget.setCurrentIndex(0)
+
+        self.calendar = QCalendarWidget()
+        self.calendar.selectionChanged.connect(self.refresh_calendar_tasks)
+
         self.title_label = QLabel("Moje zadania")
         self.title_label.setStyleSheet("font-size: 28px; font-weight: bold")
 
         self.subtitle_label = QLabel("Zarzadzaj swoimi zadaniami")
         self.subtitle_label.setStyleSheet("font-size: 16px")
+
+        self.calendar_title = QLabel("Terminy zadan")
+        self.calendar_title.setStyleSheet("font-size: 28px; font-weight: bold")
+
+        self.calendar_tasks_label = QLabel("Zadania na wybrany dzien")
+        self.calendar_tasks_label.setStyleSheet("font-size: 20px; font-weight: bold")
 
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Szukaj zadania...")
@@ -175,8 +261,10 @@ class MainWindow(QMainWindow):
         self.desktop_button = QPushButton("Pulpit")
 
         self.tasks_button = QPushButton("Zadania")
+        self.tasks_button.clicked.connect(self.show_tasks)
 
         self.deadlines_button = QPushButton("Terminy")
+        self.deadlines_button.clicked.connect(self.show_calendar)
 
         self.completed_button = QPushButton("Ukonczone")
 
@@ -218,27 +306,23 @@ class MainWindow(QMainWindow):
         self.sidebar_layout.addWidget(self.settings_button)
         self.sidebar_layout.addStretch()
 
-        self.tasks_table = QTableWidget()
-        self.tasks_table.setColumnCount(4)
-        self.tasks_table.setRowCount(0)
-        self.tasks_table.setHorizontalHeaderLabels(["Nazwa zadania", "Priorytet", "Status", "Termin"])
-        self.tasks_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.tasks_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.tasks_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-        self.tasks_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.tasks_table.verticalHeader().setVisible(False)
-
         self.content_layout = QVBoxLayout(self.content_widget)
         self.content_layout.addWidget(self.title_label)
         self.content_layout.addWidget(self.subtitle_label)
         self.content_layout.addLayout(self.toolbar_layout)
         self.content_layout.addWidget(self.tasks_table)
 
+        self.calendar_layout = QVBoxLayout(self.calendar_widget)
+        self.calendar_layout.addWidget(self.calendar_title)
+        self.calendar_layout.addWidget(self.calendar)
+        self.calendar_layout.addWidget(self.calendar_tasks_label)
+        self.calendar_layout.addWidget(self.calendar_tasks_table)
+
         self.main_layout = QHBoxLayout(self.central_widget)
         self.main_layout.setContentsMargins(30, 20, 30 ,20)
         self.main_layout.setSpacing(15)
         self.main_layout.addWidget(self.sidebar_widget)
-        self.main_layout.addWidget(self.content_widget)
+        self.main_layout.addWidget(self.stacked_widget)
 
 
 if __name__ == "__main__":
