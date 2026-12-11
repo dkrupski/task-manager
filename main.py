@@ -1,9 +1,9 @@
 import sys
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit, QMessageBox,
                                 QVBoxLayout, QHBoxLayout, QDialog, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
-                                QInputDialog, QStackedWidget, QCalendarWidget)
+                                QInputDialog, QStackedWidget, QCalendarWidget, QComboBox)
 from PySide6.QtGui import QColor, QTextCharFormat
-from PySide6.QtCore import QDate
+from PySide6.QtCore import QDate, Qt
 from task_dialog import TaskDialog
 from database import Database
 from datetime import date
@@ -41,10 +41,29 @@ class MainWindow(QMainWindow):
                         "Wysoki": "#dc2626"
                     }
 
+        selected_priority = self.priority_filter.currentText()
+        selected_status = self.status_filter.currentText()
+        search_text = self.search_input.text().strip().lower()
+
+        filtered_tasks = []
+
+        for task in self.tasks:
+
+            matches_search = search_text in task.title.lower()
+            matches_priority = selected_priority == "Wszystkie" or task.get_priority() == selected_priority
+            matches_status = selected_status == "Wszystkie" or task.get_status() == selected_status
+
+            if matches_search and matches_priority and matches_status:
+                filtered_tasks.append(task)
+
         self.tasks_table.setRowCount(0)
-        for row, task in enumerate(self.tasks):
+
+        for row, task in enumerate(filtered_tasks):
             self.tasks_table.insertRow(row)
-            self.tasks_table.setItem(row, 0, QTableWidgetItem(task.title))
+
+            title_item = QTableWidgetItem(task.title)
+            title_item.setData(Qt.ItemDataRole.UserRole, task.task_id)
+            self.tasks_table.setItem(row, 0, title_item)
 
             priority_item = QTableWidgetItem(task.get_priority())
             priority_item.setForeground(QColor(priority_colors[task.get_priority()]))
@@ -59,13 +78,15 @@ class MainWindow(QMainWindow):
                 formatted_date = data.strftime("%d.%m.%Y")
                 self.tasks_table.setItem(row, 3, QTableWidgetItem(formatted_date))
 
+        self.tasks_count_label.setText(f"Wyswietlono {len(filtered_tasks)} z {len(self.tasks)} zadan.")
+
     def edit_task(self):
 
-        row = self.tasks_table.currentRow()
-        if row == -1:
+        task = self.get_selected_task()
+
+        if task is None:
             QMessageBox.warning(self, "Blad", "Wybierz zadanie do edycji!")
         else:
-            task = self.tasks[row]
             dialog = TaskDialog(self, task)
             if dialog.exec() == QDialog.DialogCode.Accepted:
                 updated_task = dialog.get_task()
@@ -79,11 +100,11 @@ class MainWindow(QMainWindow):
 
     def delete_task(self):
 
-        row = self.tasks_table.currentRow()
-        if row == -1:
+        task = self.get_selected_task()
+
+        if task is None:
             QMessageBox.warning(self, "Blad", "Wybierz zadanie do usuniecia!")
         else:
-            task = self.tasks[row]
             answer = QMessageBox.question(self, 
                                           "Potwierdzenie",
                                           f"Czy na pewno chcesz usunac {task.title}?",
@@ -91,20 +112,18 @@ class MainWindow(QMainWindow):
                                           QMessageBox.StandardButton.No)
             if answer == QMessageBox.StandardButton.Yes:
                 self.db.delete_task(task.task_id)
-                self.tasks.pop(row)
+                self.tasks.remove(task)
                 self.refresh_table()
                 
-
     def change_task_status(self):
 
         statuses = ["Nowe", "W trakcie", "Gotowe"]
 
-        row = self.tasks_table.currentRow()
+        task = self.get_selected_task()
 
-        if row == -1:
+        if task is None:
             QMessageBox.warning(self, "Blad", "Wybierz zadanie do zmiany statusu!")
         else:
-            task = self.tasks[row]
             current_status = task.get_status()
             index = statuses.index(current_status)
             new_status, ok = QInputDialog.getItem(
@@ -124,12 +143,11 @@ class MainWindow(QMainWindow):
 
         priorities = ["Niski", "Sredni", "Wysoki"]
 
-        row = self.tasks_table.currentRow()
+        task = self.get_selected_task()
 
-        if row == -1:
+        if task is None:
             QMessageBox.warning(self, "Blad", "Wybierz zadanie do zmiany priorytetu!")
         else:
-            task = self.tasks[row]
             current_priority = task.get_priority()
             index = priorities.index(current_priority)
             new_priority, ok = QInputDialog.getItem(
@@ -197,6 +215,32 @@ class MainWindow(QMainWindow):
                 if formatted_date.isValid():
                     self.calendar.setDateTextFormat(formatted_date, date_format)
 
+    def search_tasks(self):
+
+        self.refresh_table()
+
+    def get_selected_task(self):
+
+        row = self.tasks_table.currentRow()
+
+        if row == -1:
+            return None
+
+        item = self.tasks_table.item(row, 0)
+        task_id = item.data(Qt.ItemDataRole.UserRole)
+
+        for task in self.tasks:
+            if task.task_id == task_id:
+                return task
+            
+        return None
+
+    def reset_filters(self):
+
+        self.search_input.clear()
+        self.priority_filter.setCurrentText("Wszystkie")
+        self.status_filter.setCurrentText("Wszystkie")
+
     def setup_ui(self):
 
         self.central_widget = QWidget()
@@ -249,9 +293,13 @@ class MainWindow(QMainWindow):
         self.calendar_tasks_label = QLabel("Zadania na wybrany dzien")
         self.calendar_tasks_label.setStyleSheet("font-size: 20px; font-weight: bold")
 
+        self.tasks_count_label = QLabel()
+        self.tasks_count_label.setStyleSheet("font-size: 14px")
+
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Szukaj zadania...")
         self.search_input.setFixedHeight(40)
+        self.search_input.textChanged.connect(self.search_tasks)
 
         self.add_button = QPushButton("+ Dodaj zadanie")
         self.add_button.setFixedHeight(40)
@@ -290,8 +338,28 @@ class MainWindow(QMainWindow):
         self.priority_button.setFixedWidth(160)
         self.priority_button.clicked.connect(self.change_task_priority)
 
+        self.reset_filters_button = QPushButton("Resetuj filtry")
+        self.reset_filters_button.setFixedHeight(40)
+        self.reset_filters_button.setMinimumWidth(120)
+        self.reset_filters_button.clicked.connect(self.reset_filters)
+
+        self.priority_filter = QComboBox()
+        self.priority_filter.addItems(["Wszystkie", "Niski", "Sredni", "Wysoki"])
+        self.priority_filter.setFixedHeight(40)
+        self.priority_filter.setMinimumWidth(120)
+        self.priority_filter.currentTextChanged.connect(self.refresh_table)
+
+        self.status_filter = QComboBox()
+        self.status_filter.addItems(["Wszystkie", "Nowe", "W trakcie", "Gotowe"])
+        self.status_filter.setFixedHeight(40)
+        self.status_filter.setMinimumWidth(120)
+        self.status_filter.currentTextChanged.connect(self.refresh_table)
+
         self.toolbar_layout = QHBoxLayout()
         self.toolbar_layout.addWidget(self.search_input)
+        self.toolbar_layout.addWidget(self.priority_filter)
+        self.toolbar_layout.addWidget(self.status_filter)
+        self.toolbar_layout.addWidget(self.reset_filters_button)
         self.toolbar_layout.addWidget(self.priority_button)
         self.toolbar_layout.addWidget(self.status_button)
         self.toolbar_layout.addWidget(self.delete_button)
@@ -310,6 +378,7 @@ class MainWindow(QMainWindow):
         self.content_layout.addWidget(self.title_label)
         self.content_layout.addWidget(self.subtitle_label)
         self.content_layout.addLayout(self.toolbar_layout)
+        self.content_layout.addWidget(self.tasks_count_label)
         self.content_layout.addWidget(self.tasks_table)
 
         self.calendar_layout = QVBoxLayout(self.calendar_widget)
