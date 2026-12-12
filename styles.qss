@@ -175,3 +175,47 @@ QLabel#dialogTitle {
     font-weight: bold;
     color: #0f172a;
 }
+
+QWidget#sidebar {
+    background-color: #0f172a;
+    border-radius: 12px;
+}
+
+QLabel#appTitle {
+    font-size: 22px;
+    font-weight: bold;
+    color: #ffffff;
+}
+
+QLabel#appSubtitle, QLabel#appVersion {
+    font-size:12px;
+    color: #94a3b8;
+}
+
+QWidget#sidebar QPushButton {
+    background-color: transparent;
+    color: #cbd5e1;
+    border: none;
+    border-radius: 8px;
+    padding: 12px;
+    text-align: left;
+    font-weight: normal;
+    font-size: 14px;
+}
+
+QWidget#sidebar QPushButton:hover {
+    background-color: #1e293b;
+    color: #ffffff;
+}
+
+QWidget#sidebar QPushButton:pressed {
+    background-color: #334155;
+    color: #ffffff;
+}
+
+QWidget#sidebar QPushButton:checked {
+    background-color: #2563eb;
+    color: #ffffff;
+    font-weight: bold;
+}
+

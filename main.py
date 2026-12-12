@@ -1,9 +1,10 @@
 import sys
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit, QMessageBox,
                                 QVBoxLayout, QHBoxLayout, QDialog, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
-                                QInputDialog, QStackedWidget, QCalendarWidget, QComboBox)
+                                QInputDialog, QStackedWidget, QCalendarWidget, QComboBox, QButtonGroup)
 from PySide6.QtGui import QColor, QTextCharFormat
-from PySide6.QtCore import QDate, Qt
+from PySide6.QtCore import QDate, Qt, QSize
+import qtawesome as qta
 from task_dialog import TaskDialog
 from database import Database
 from datetime import date
@@ -227,6 +228,19 @@ class MainWindow(QMainWindow):
         self.refresh_calendar_tasks()
         self.highlight_calendar_dates()
 
+    def show_dashboard(self):
+
+        self.stacked_widget.setCurrentIndex(2)
+
+    def show_completed(self):
+
+        self.stacked_widget.setCurrentIndex(3)
+        self.refresh_completed_tasks()
+
+    def show_settings(self):
+
+        self.stacked_widget.setCurrentIndex(4)
+
     def refresh_calendar_tasks(self):
 
         selected_date = self.calendar.selectedDate().toString("yyyy-MM-dd")
@@ -289,17 +303,62 @@ class MainWindow(QMainWindow):
         self.priority_filter.setCurrentText("Wszystkie")
         self.status_filter.setCurrentText("Wszystkie")
 
+    def refresh_completed_tasks(self):
+
+        completed_tasks = []
+
+        priority_colors = {
+                            "Niski": "#16a34a",
+                            "Sredni": "#d97706",
+                            "Wysoki": "#dc2626"
+                            }
+
+        for task in self.tasks:
+            if task.get_status() == "Gotowe":
+                completed_tasks.append(task)
+
+        self.completed_table.setRowCount(0)
+
+        for row, task in enumerate(completed_tasks):
+
+            self.completed_table.insertRow(row)
+
+            self.completed_table.setItem(row, 0, QTableWidgetItem(task.title))
+
+            priority_item = QTableWidgetItem(task.get_priority())
+            priority_item.setForeground(QColor(priority_colors[task.get_priority()]))
+            self.completed_table.setItem(row, 1, priority_item)
+            
+            self.completed_table.setItem(row, 2, QTableWidgetItem(task.get_status()))
+
+            if task.deadline is None:
+                self.completed_table.setItem(row, 3, QTableWidgetItem("-"))
+            else:
+                data = date.fromisoformat(task.deadline)
+                formatted_date = data.strftime("%d.%m.%Y")
+                deadline_item = QTableWidgetItem(formatted_date)
+                self.completed_table.setItem(row, 3, deadline_item)
+
+        self.completed_count_label.setText(f"Liczba ukonczonych zadan: {len(completed_tasks)}")
+
     def setup_ui(self):
 
         self.central_widget = QWidget()
         self.setCentralWidget(self.central_widget)
         
         self.sidebar_widget = QWidget()
+        self.sidebar_widget.setObjectName("sidebar")
         self.sidebar_widget.setFixedWidth(200)
 
         self.content_widget = QWidget()
 
         self.calendar_widget = QWidget()
+
+        self.dashboard_widget = QWidget()
+
+        self.completed_widget = QWidget()
+
+        self.settings_widget = QWidget()
 
         self.tasks_table = QTableWidget()
         self.tasks_table.setColumnCount(4)
@@ -313,7 +372,6 @@ class MainWindow(QMainWindow):
         self.tasks_table.setAlternatingRowColors(True)
         self.tasks_table.verticalHeader().setDefaultSectionSize(44)
         
-
         self.calendar_tasks_table = QTableWidget()
         self.calendar_tasks_table.setColumnCount(3)
         self.calendar_tasks_table.setRowCount(0)
@@ -326,9 +384,24 @@ class MainWindow(QMainWindow):
         self.calendar_tasks_table.setAlternatingRowColors(True)
         self.calendar_tasks_table.verticalHeader().setDefaultSectionSize(44)
 
+        self.completed_table = QTableWidget()
+        self.completed_table.setColumnCount(4)
+        self.completed_table.setHorizontalHeaderLabels(["Nazwa zadania", "Priorytet", "Status", "Termin"])
+        self.completed_table.setRowCount(0)
+        self.completed_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.completed_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.completed_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.completed_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.completed_table.verticalHeader().setVisible(False)
+        self.completed_table.setAlternatingRowColors(True)
+        self.completed_table.verticalHeader().setDefaultSectionSize(44)
+
         self.stacked_widget = QStackedWidget()
         self.stacked_widget.addWidget(self.content_widget)
         self.stacked_widget.addWidget(self.calendar_widget)
+        self.stacked_widget.addWidget(self.dashboard_widget)
+        self.stacked_widget.addWidget(self.completed_widget)
+        self.stacked_widget.addWidget(self.settings_widget)
         self.stacked_widget.setCurrentIndex(0)
 
         self.calendar = QCalendarWidget()
@@ -349,6 +422,27 @@ class MainWindow(QMainWindow):
         self.tasks_count_label = QLabel()
         self.tasks_count_label.setObjectName("tasksCount")
 
+        self.app_title = QLabel("Task Manager")
+        self.app_title.setObjectName("appTitle")
+
+        self.app_subtitle = QLabel("Zarzadzanie zadaniami")
+        self.app_subtitle.setObjectName("appSubtitle")
+
+        self.version_label = QLabel("Wersja 1.0")
+        self.version_label.setObjectName("appVersion")
+
+        self.dashboard_title = QLabel("Pulpit")
+        self.dashboard_title.setObjectName("pageTitle")
+
+        self.completed_title = QLabel("Ukonczone zadania")
+        self.completed_title.setObjectName("pageTitle")
+
+        self.settings_title = QLabel("Ustawienia")
+        self.settings_title.setObjectName("pageTitle")
+
+        self.completed_count_label = QLabel()
+        self.completed_count_label.setObjectName("taskCount")
+
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Szukaj zadania...")
         self.search_input.setFixedHeight(40)
@@ -360,16 +454,35 @@ class MainWindow(QMainWindow):
         self.add_button.clicked.connect(self.add_task)
 
         self.desktop_button = QPushButton("Pulpit")
+        self.desktop_button.clicked.connect(self.show_dashboard)
+        self.desktop_button.setCheckable(True)
+        self.desktop_button.setIcon(qta.icon("fa5s.home", color="#cbd5e1", color_on="#ffffff"))
+        self.desktop_button.setIconSize(QSize(18, 18))
 
         self.tasks_button = QPushButton("Zadania")
         self.tasks_button.clicked.connect(self.show_tasks)
+        self.tasks_button.setCheckable(True)
+        self.tasks_button.setChecked(True)
+        self.tasks_button.setIcon(qta.icon("fa5s.tasks", color="#cbd5e1", color_on="#ffffff"))
+        self.tasks_button.setIconSize(QSize(18, 18))
 
         self.deadlines_button = QPushButton("Terminy")
         self.deadlines_button.clicked.connect(self.show_calendar)
+        self.deadlines_button.setCheckable(True)
+        self.deadlines_button.setIcon(qta.icon("fa5s.calendar-alt", color="#cbd5e1", color_on="#ffffff"))
+        self.deadlines_button.setIconSize(QSize(18, 18))
 
         self.completed_button = QPushButton("Ukonczone")
+        self.completed_button.clicked.connect(self.show_completed)
+        self.completed_button.setCheckable(True)
+        self.completed_button.setIcon(qta.icon("fa5s.check-circle", color="#cbd5e1", color_on="#ffffff"))
+        self.completed_button.setIconSize(QSize(18, 18))
 
         self.settings_button = QPushButton("Ustawienia")
+        self.settings_button.clicked.connect(self.show_settings)
+        self.settings_button.setCheckable(True)
+        self.settings_button.setIcon(qta.icon("fa5s.cog", color="#cbd5e1", color_on="#ffffff"))
+        self.settings_button.setIconSize(QSize(18, 18))
 
         self.edit_button = QPushButton("Edytuj zadanie")
         self.edit_button.setObjectName("secondaryButton")
@@ -390,6 +503,14 @@ class MainWindow(QMainWindow):
         self.priority_button.setObjectName("secondaryButton")
         self.priority_button.setFixedHeight(40)
         self.priority_button.clicked.connect(self.change_task_priority)
+
+        self.navigation_group = QButtonGroup(self)
+        self.navigation_group.setExclusive(True)
+        self.navigation_group.addButton(self.desktop_button)
+        self.navigation_group.addButton(self.tasks_button)
+        self.navigation_group.addButton(self.deadlines_button)
+        self.navigation_group.addButton(self.completed_button)
+        self.navigation_group.addButton(self.settings_button)
 
         self.reset_filters_button = QPushButton("Resetuj filtry")
         self.reset_filters_button.setObjectName("secondaryButton")
@@ -441,12 +562,17 @@ class MainWindow(QMainWindow):
         self.actions_layout.setSpacing(10)
 
         self.sidebar_layout = QVBoxLayout(self.sidebar_widget)
+        self.sidebar_layout.setContentsMargins(18, 24, 18, 24)
+        self.sidebar_layout.setSpacing(10)
+        self.sidebar_layout.addWidget(self.app_title)
+        self.sidebar_layout.addWidget(self.app_subtitle)
         self.sidebar_layout.addWidget(self.desktop_button)
         self.sidebar_layout.addWidget(self.tasks_button)
         self.sidebar_layout.addWidget(self.deadlines_button)
         self.sidebar_layout.addWidget(self.completed_button)
         self.sidebar_layout.addWidget(self.settings_button)
         self.sidebar_layout.addStretch()
+        self.sidebar_layout.addWidget(self.version_label)
 
         self.content_layout = QVBoxLayout(self.content_widget)
         self.content_layout.addWidget(self.title_label)
@@ -461,6 +587,19 @@ class MainWindow(QMainWindow):
         self.calendar_layout.addWidget(self.calendar)
         self.calendar_layout.addWidget(self.calendar_tasks_label)
         self.calendar_layout.addWidget(self.calendar_tasks_table)
+
+        self.dashboard_layout = QVBoxLayout(self.dashboard_widget)
+        self.dashboard_layout.addWidget(self.dashboard_title)
+        self.dashboard_layout.addStretch()
+
+        self.completed_layout = QVBoxLayout(self.completed_widget)
+        self.completed_layout.addWidget(self.completed_title)
+        self.completed_layout.addWidget(self.completed_count_label)
+        self.completed_layout.addWidget(self.completed_table)
+
+        self.settings_layout = QVBoxLayout(self.settings_widget)
+        self.settings_layout.addWidget(self.settings_title)
+        self.settings_layout.addStretch()
 
         self.main_layout = QHBoxLayout(self.central_widget)
         self.main_layout.setContentsMargins(30, 20, 30 ,20)
