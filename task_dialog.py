@@ -14,7 +14,7 @@ class TaskDialog(QDialog):
         self.setMinimumSize(400, 350)
 
         self.title_label = QLabel("Nowe zadanie")
-        self.title_label.setStyleSheet("font-size: 24px; font-weight: bold")
+        self.title_label.setObjectName("dialogTitle")
 
         self.name_label = QLabel("Nazwa zadania")
 
@@ -42,10 +42,12 @@ class TaskDialog(QDialog):
         self.deadline_checkbox.toggled.connect(self.deadline_input.setEnabled)
 
         self.save_button = QPushButton("Zapisz zadanie")
+        self.save_button.setObjectName("primaryButton")
         self.save_button.setFixedHeight(40)
         self.save_button.clicked.connect(self.validate_form)
 
         self.cancel_button = QPushButton("Anuluj")
+        self.cancel_button.setObjectName("secondaryButton")
         self.cancel_button.setFixedHeight(40)
         self.cancel_button.clicked.connect(self.reject)
 

@@ -126,7 +126,7 @@ class MainWindow(QMainWindow):
                     deadline_item.setText(f"{formatted_date} (Po terminie)")
                 self.tasks_table.setItem(row, 3, deadline_item)
 
-        self.tasks_count_label.setText(f"Wyswietlono {len(filtered_tasks)} z {len(self.tasks)} zadan. | Po terminie: {overdue_count}")
+        self.tasks_count_label.setText(f"Wyswietlono {len(filtered_tasks)} z {len(self.tasks)} zadan | Po terminie: {overdue_count}")
 
     def edit_task(self):
 
@@ -310,6 +310,9 @@ class MainWindow(QMainWindow):
         self.tasks_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tasks_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.tasks_table.verticalHeader().setVisible(False)
+        self.tasks_table.setAlternatingRowColors(True)
+        self.tasks_table.verticalHeader().setDefaultSectionSize(44)
+        
 
         self.calendar_tasks_table = QTableWidget()
         self.calendar_tasks_table.setColumnCount(3)
@@ -320,6 +323,8 @@ class MainWindow(QMainWindow):
         self.calendar_tasks_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.calendar_tasks_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.calendar_tasks_table.verticalHeader().setVisible(False)
+        self.calendar_tasks_table.setAlternatingRowColors(True)
+        self.calendar_tasks_table.verticalHeader().setDefaultSectionSize(44)
 
         self.stacked_widget = QStackedWidget()
         self.stacked_widget.addWidget(self.content_widget)
@@ -330,19 +335,19 @@ class MainWindow(QMainWindow):
         self.calendar.selectionChanged.connect(self.refresh_calendar_tasks)
 
         self.title_label = QLabel("Moje zadania")
-        self.title_label.setStyleSheet("font-size: 28px; font-weight: bold")
+        self.title_label.setObjectName("pageTitle")
 
         self.subtitle_label = QLabel("Zarzadzaj swoimi zadaniami")
-        self.subtitle_label.setStyleSheet("font-size: 16px")
+        self.subtitle_label.setObjectName("pageSubtitle")
 
         self.calendar_title = QLabel("Terminy zadan")
-        self.calendar_title.setStyleSheet("font-size: 28px; font-weight: bold")
+        self.calendar_title.setObjectName("pageTitle")
 
         self.calendar_tasks_label = QLabel("Zadania na wybrany dzien")
-        self.calendar_tasks_label.setStyleSheet("font-size: 20px; font-weight: bold")
+        self.calendar_tasks_label.setObjectName("sectionTitle")
 
         self.tasks_count_label = QLabel()
-        self.tasks_count_label.setStyleSheet("font-size: 14px")
+        self.tasks_count_label.setObjectName("tasksCount")
 
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Szukaj zadania...")
@@ -350,8 +355,8 @@ class MainWindow(QMainWindow):
         self.search_input.textChanged.connect(self.search_tasks)
 
         self.add_button = QPushButton("+ Dodaj zadanie")
+        self.add_button.setObjectName("primaryButton")
         self.add_button.setFixedHeight(40)
-        self.add_button.setFixedWidth(160)
         self.add_button.clicked.connect(self.add_task)
 
         self.desktop_button = QPushButton("Pulpit")
@@ -367,26 +372,27 @@ class MainWindow(QMainWindow):
         self.settings_button = QPushButton("Ustawienia")
 
         self.edit_button = QPushButton("Edytuj zadanie")
+        self.edit_button.setObjectName("secondaryButton")
         self.edit_button.setFixedHeight(40)
-        self.edit_button.setFixedWidth(160)
         self.edit_button.clicked.connect(self.edit_task)
 
         self.delete_button = QPushButton("Usun zadanie")
+        self.delete_button.setObjectName("dangerButton")
         self.delete_button.setFixedHeight(40)
-        self.delete_button.setFixedWidth(160)
         self.delete_button.clicked.connect(self.delete_task)
 
         self.status_button = QPushButton("Zmien status")
+        self.status_button.setObjectName("secondaryButton")
         self.status_button.setFixedHeight(40)
-        self.status_button.setFixedWidth(160)
         self.status_button.clicked.connect(self.change_task_status)
 
         self.priority_button = QPushButton("Zmien priorytet")
+        self.priority_button.setObjectName("secondaryButton")
         self.priority_button.setFixedHeight(40)
-        self.priority_button.setFixedWidth(160)
         self.priority_button.clicked.connect(self.change_task_priority)
 
         self.reset_filters_button = QPushButton("Resetuj filtry")
+        self.reset_filters_button.setObjectName("secondaryButton")
         self.reset_filters_button.setFixedHeight(40)
         self.reset_filters_button.setMinimumWidth(120)
         self.reset_filters_button.clicked.connect(self.reset_filters)
@@ -418,17 +424,21 @@ class MainWindow(QMainWindow):
         self.sort_input.setMinimumWidth(160)
         self.sort_input.currentTextChanged.connect(self.refresh_table)
 
-        self.toolbar_layout = QHBoxLayout()
-        self.toolbar_layout.addWidget(self.search_input)
-        self.toolbar_layout.addWidget(self.priority_filter)
-        self.toolbar_layout.addWidget(self.status_filter)
-        self.toolbar_layout.addWidget(self.reset_filters_button)
-        self.toolbar_layout.addWidget(self.sort_input)
-        self.toolbar_layout.addWidget(self.priority_button)
-        self.toolbar_layout.addWidget(self.status_button)
-        self.toolbar_layout.addWidget(self.delete_button)
-        self.toolbar_layout.addWidget(self.edit_button)
-        self.toolbar_layout.addWidget(self.add_button)
+        self.filters_layout = QHBoxLayout()
+        self.filters_layout.addWidget(self.search_input)
+        self.filters_layout.addWidget(self.priority_filter)
+        self.filters_layout.addWidget(self.status_filter)
+        self.filters_layout.addWidget(self.sort_input)
+        self.filters_layout.addWidget(self.reset_filters_button)
+        self.filters_layout.setSpacing(10)
+
+        self.actions_layout = QHBoxLayout()
+        self.actions_layout.addWidget(self.priority_button)
+        self.actions_layout.addWidget(self.status_button)
+        self.actions_layout.addWidget(self.delete_button)
+        self.actions_layout.addWidget(self.edit_button)
+        self.actions_layout.addWidget(self.add_button)
+        self.actions_layout.setSpacing(10)
 
         self.sidebar_layout = QVBoxLayout(self.sidebar_widget)
         self.sidebar_layout.addWidget(self.desktop_button)
@@ -441,7 +451,8 @@ class MainWindow(QMainWindow):
         self.content_layout = QVBoxLayout(self.content_widget)
         self.content_layout.addWidget(self.title_label)
         self.content_layout.addWidget(self.subtitle_label)
-        self.content_layout.addLayout(self.toolbar_layout)
+        self.content_layout.addLayout(self.filters_layout)
+        self.content_layout.addLayout(self.actions_layout)
         self.content_layout.addWidget(self.tasks_count_label)
         self.content_layout.addWidget(self.tasks_table)
 
@@ -460,6 +471,12 @@ class MainWindow(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
+
+    with open("styles.qss", "r") as plik:
+        stylesheet = plik.read()
+
+    app.setStyleSheet(stylesheet)
 
     window = MainWindow()
     window.show()
