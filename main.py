@@ -6,9 +6,9 @@ from PySide6.QtGui import QColor, QTextCharFormat
 from PySide6.QtCore import QDate, Qt, QSize
 import qtawesome as qta
 from task_dialog import TaskDialog
-from database import Database
 from datetime import date
 from statistics_card import StatisticsCard
+from task_service import TaskService
 
 
 class MainWindow(QMainWindow):
@@ -20,19 +20,20 @@ class MainWindow(QMainWindow):
         self.resize(1200, 800)
         self.setMinimumSize(900, 600)
 
-        self.db = Database()
+        self.service = TaskService()
 
-        self.tasks = self.db.get_tasks()
         self.setup_ui()
         self.refresh_table()
 
     def add_task(self):
 
         dialog = TaskDialog(self)
+
         if dialog.exec() == QDialog.DialogCode.Accepted:
             task = dialog.get_task()
-            task.task_id = self.db.add_task(task)
-            self.tasks.append(task)
+
+            self.service.add_task(task)
+
             self.refresh_table()
 
     def refresh_table(self):
@@ -43,61 +44,14 @@ class MainWindow(QMainWindow):
                         "Wysoki": "#dc2626"
                     }
 
-        priority_order = {
-                        "Niski": 1,
-                        "Sredni": 2,
-                        "Wysoki": 3
-                    }
-
-        status_order = {
-                        "Nowe": 1,
-                        "W trakcie": 2,
-                        "Gotowe": 3
-                    }
-
         selected_priority = self.priority_filter.currentText()
         selected_status = self.status_filter.currentText()
         selected_sort = self.sort_input.currentText()
         search_text = self.search_input.text().strip().lower()
 
-        filtered_tasks = []
+        filtered_tasks = self.service.filter_tasks(search_text, selected_priority, selected_status)
 
-        for task in self.tasks:
-
-            matches_search = search_text in task.title.lower()
-            matches_priority = selected_priority == "Wszystkie" or task.get_priority() == selected_priority
-            matches_status = selected_status == "Wszystkie" or task.get_status() == selected_status
-
-            if matches_search and matches_priority and matches_status:
-                filtered_tasks.append(task)
-
-        if selected_sort == "Nazwa A-Z":
-            filtered_tasks = sorted(filtered_tasks, key=lambda task: task.title.lower())
-        elif selected_sort == "Nazwa Z-A":
-            filtered_tasks = sorted(filtered_tasks, key=lambda task: task.title.lower(), reverse=True)
-        elif selected_sort == "Priorytet rosnaco":
-            filtered_tasks = sorted(filtered_tasks, key=lambda task: priority_order[task.get_priority()])
-        elif selected_sort == "Priorytet malejaco":
-            filtered_tasks = sorted(filtered_tasks, key=lambda task: priority_order[task.get_priority()], reverse=True)
-        elif selected_sort == "Status":
-            filtered_tasks = sorted(filtered_tasks, key=lambda task: status_order[task.get_status()])
-        elif selected_sort in ["Termin rosnaco", "Termin malejaco"]:
-            
-            with_deadlines = []
-            without_deadlines = []
-
-            for task in filtered_tasks:
-                if task.deadline is None:
-                    without_deadlines.append(task)
-                else:
-                    with_deadlines.append(task)
-
-            if selected_sort == "Termin rosnaco":
-                with_deadlines = sorted(with_deadlines, key=lambda task: task.deadline)
-            else:
-                with_deadlines = sorted(with_deadlines, key=lambda task: task.deadline, reverse=True)
-
-            filtered_tasks = with_deadlines + without_deadlines
+        filtered_tasks = self.service.sort_tasks(filtered_tasks, selected_sort)
 
         self.tasks_table.setRowCount(0)
 
@@ -128,7 +82,7 @@ class MainWindow(QMainWindow):
                     deadline_item.setText(f"{formatted_date} (Po terminie)")
                 self.tasks_table.setItem(row, 3, deadline_item)
 
-        self.tasks_count_label.setText(f"Wyswietlono {len(filtered_tasks)} z {len(self.tasks)} zadan | Po terminie: {overdue_count}")
+        self.tasks_count_label.setText(f"Wyswietlono {len(filtered_tasks)} z {len(self.service.get_tasks())} zadan | Po terminie: {overdue_count}")
 
     def edit_task(self):
 
@@ -140,11 +94,7 @@ class MainWindow(QMainWindow):
             dialog = TaskDialog(self, task)
             if dialog.exec() == QDialog.DialogCode.Accepted:
                 updated_task = dialog.get_task()
-                task.title = updated_task.title
-                task.description = updated_task.description
-                task.change_priority(updated_task.get_priority())
-                task.deadline = updated_task.deadline
-                self.db.update_task(task)
+                self.service.edit_task(task, updated_task)
 
                 self.refresh_table()
 
@@ -161,8 +111,7 @@ class MainWindow(QMainWindow):
                                           QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                           QMessageBox.StandardButton.No)
             if answer == QMessageBox.StandardButton.Yes:
-                self.db.delete_task(task.task_id)
-                self.tasks.remove(task)
+                self.service.delete_task(task)
                 self.refresh_table()
                 
     def change_task_status(self):
@@ -185,8 +134,8 @@ class MainWindow(QMainWindow):
                 False
             )
             if ok:
-                task.change_status(new_status)
-                self.db.update_task(task)
+                self.service.change_task_status(task, new_status)
+
                 self.refresh_table()
 
     def change_task_priority(self):
@@ -209,13 +158,13 @@ class MainWindow(QMainWindow):
                 False
             )
             if ok:
-                task.change_priority(new_priority)
-                self.db.update_task(task)
+                self.service.change_task_priority(task, new_priority)
+
                 self.refresh_table()
 
     def closeEvent(self, event):
 
-        self.db.close()
+        self.service.close()
         
         super().closeEvent(event)
 
@@ -252,7 +201,7 @@ class MainWindow(QMainWindow):
 
         filtered_tasks = []
 
-        for task in self.tasks:
+        for task in self.service.get_tasks():
             if task.deadline == selected_date:
                 filtered_tasks.append(task)
 
@@ -272,7 +221,7 @@ class MainWindow(QMainWindow):
         date_format.setBackground(QColor("#dbeafe"))
         date_format.setForeground(QColor("#1d4ed8"))
 
-        for task in self.tasks:
+        for task in self.service.get_tasks():
             if task.deadline is not None:
                 formatted_date = QDate.fromString(task.deadline, "yyyy-MM-dd")
 
@@ -293,11 +242,7 @@ class MainWindow(QMainWindow):
         item = self.tasks_table.item(row, 0)
         task_id = item.data(Qt.ItemDataRole.UserRole)
 
-        for task in self.tasks:
-            if task.task_id == task_id:
-                return task
-            
-        return None
+        return self.service.get_task_by_id(task_id)
 
     def reset_filters(self):
 
@@ -315,7 +260,7 @@ class MainWindow(QMainWindow):
                             "Wysoki": "#dc2626"
                             }
 
-        for task in self.tasks:
+        for task in self.service.get_tasks():
             if task.get_status() == "Gotowe":
                 completed_tasks.append(task)
 
@@ -343,61 +288,6 @@ class MainWindow(QMainWindow):
 
         self.completed_count_label.setText(f"Liczba ukonczonych zadan: {len(completed_tasks)}")
 
-    def get_task_statistics(self):
-
-        total = len(self.tasks)
-
-        active = 0
-
-        completed = 0
-
-        overdue = 0
-
-        for task in self.tasks:
-            if task.get_status() in ["Nowe", "W trakcie"]:
-                active += 1
-            else:
-                completed += 1
-
-            if task.is_overdue():
-                overdue += 1
-
-        return {
-            "total": total,
-            "active": active,
-            "completed": completed,
-            "overdue": overdue
-        }
-
-    def get_completion_percentage(self):
-
-        statistics = self.get_task_statistics()
-        total = statistics["total"]
-        completed = statistics["completed"]
-
-        if total == 0:
-            return 0
-        else:
-            progress = round((completed / total) * 100)
-            return progress
-
-    def get_upcoming_tasks(self):
-
-        tasks = []
-
-        today = date.today()
-
-
-        for task in self.tasks:
-            if task.deadline is not None and task.get_status() != "Gotowe":
-                data = date.fromisoformat(task.deadline)
-                if data >= today:
-                    tasks.append(task)
-
-        tasks = sorted(tasks, key=lambda task: task.deadline)
-
-        return tasks[:3]
-
     def refresh_upcoming_tasks(self):
 
         priority_colors = {
@@ -406,7 +296,7 @@ class MainWindow(QMainWindow):
                 "Wysoki": "#dc2626"
             }
 
-        tasks = self.get_upcoming_tasks()
+        tasks = self.service.get_upcoming_tasks()
 
         self.upcoming_table.setRowCount(0)
 
@@ -425,9 +315,9 @@ class MainWindow(QMainWindow):
 
     def refresh_dashboard(self):
 
-        progress = self.get_completion_percentage()
+        progress = self.service.get_completion_percentage()
 
-        statistics = self.get_task_statistics()
+        statistics = self.service.get_task_statistics()
 
         self.total_card.set_value(statistics["total"])
         self.active_card.set_value(statistics["active"])
