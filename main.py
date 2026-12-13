@@ -1,13 +1,14 @@
 import sys
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit, QMessageBox,
                                 QVBoxLayout, QHBoxLayout, QDialog, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
-                                QInputDialog, QStackedWidget, QCalendarWidget, QComboBox, QButtonGroup)
+                                QInputDialog, QStackedWidget, QCalendarWidget, QComboBox, QButtonGroup, QGridLayout, QProgressBar)
 from PySide6.QtGui import QColor, QTextCharFormat
 from PySide6.QtCore import QDate, Qt, QSize
 import qtawesome as qta
 from task_dialog import TaskDialog
 from database import Database
 from datetime import date
+from statistics_card import StatisticsCard
 
 
 class MainWindow(QMainWindow):
@@ -231,6 +232,7 @@ class MainWindow(QMainWindow):
     def show_dashboard(self):
 
         self.stacked_widget.setCurrentIndex(2)
+        self.refresh_dashboard()
 
     def show_completed(self):
 
@@ -341,6 +343,105 @@ class MainWindow(QMainWindow):
 
         self.completed_count_label.setText(f"Liczba ukonczonych zadan: {len(completed_tasks)}")
 
+    def get_task_statistics(self):
+
+        total = len(self.tasks)
+
+        active = 0
+
+        completed = 0
+
+        overdue = 0
+
+        for task in self.tasks:
+            if task.get_status() in ["Nowe", "W trakcie"]:
+                active += 1
+            else:
+                completed += 1
+
+            if task.is_overdue():
+                overdue += 1
+
+        return {
+            "total": total,
+            "active": active,
+            "completed": completed,
+            "overdue": overdue
+        }
+
+    def get_completion_percentage(self):
+
+        statistics = self.get_task_statistics()
+        total = statistics["total"]
+        completed = statistics["completed"]
+
+        if total == 0:
+            return 0
+        else:
+            progress = round((completed / total) * 100)
+            return progress
+
+    def get_upcoming_tasks(self):
+
+        tasks = []
+
+        today = date.today()
+
+
+        for task in self.tasks:
+            if task.deadline is not None and task.get_status() != "Gotowe":
+                data = date.fromisoformat(task.deadline)
+                if data >= today:
+                    tasks.append(task)
+
+        tasks = sorted(tasks, key=lambda task: task.deadline)
+
+        return tasks[:3]
+
+    def refresh_upcoming_tasks(self):
+
+        priority_colors = {
+                "Niski": "#16a34a",
+                "Sredni": "#d97706",
+                "Wysoki": "#dc2626"
+            }
+
+        tasks = self.get_upcoming_tasks()
+
+        self.upcoming_table.setRowCount(0)
+
+        for row, task in enumerate(tasks):
+            self.upcoming_table.insertRow(row)
+
+            self.upcoming_table.setItem(row, 0, QTableWidgetItem(task.title))
+
+            priority_item = QTableWidgetItem(task.get_priority())
+            priority_item.setForeground(QColor(priority_colors[task.get_priority()]))
+            self.upcoming_table.setItem(row, 1, priority_item)
+
+            data = date.fromisoformat(task.deadline)
+            formatted_date = data.strftime("%d.%m.%Y")
+            self.upcoming_table.setItem(row, 2, QTableWidgetItem(formatted_date))
+
+    def refresh_dashboard(self):
+
+        progress = self.get_completion_percentage()
+
+        statistics = self.get_task_statistics()
+
+        self.total_card.set_value(statistics["total"])
+        self.active_card.set_value(statistics["active"])
+        self.completed_card.set_value(statistics["completed"])
+        self.overdue_card.set_value(statistics["overdue"])
+
+        self.progress_bar.setValue(progress)
+
+        self.progress_percentage.setText(f"{progress}%")
+
+        self.progress_description.setText(f"Ukonczono {statistics['completed']} z {statistics['total']} zadan")
+
+        self.refresh_upcoming_tasks()
+
     def setup_ui(self):
 
         self.central_widget = QWidget()
@@ -359,6 +460,12 @@ class MainWindow(QMainWindow):
         self.completed_widget = QWidget()
 
         self.settings_widget = QWidget()
+
+        self.progress_widget = QWidget()
+        self.progress_widget.setObjectName("progressCard")
+
+        self.upcoming_widget = QWidget()
+        self.upcoming_widget.setObjectName("upcomingCard")
 
         self.tasks_table = QTableWidget()
         self.tasks_table.setColumnCount(4)
@@ -395,6 +502,16 @@ class MainWindow(QMainWindow):
         self.completed_table.verticalHeader().setVisible(False)
         self.completed_table.setAlternatingRowColors(True)
         self.completed_table.verticalHeader().setDefaultSectionSize(44)
+
+        self.upcoming_table = QTableWidget()
+        self.upcoming_table.setColumnCount(3)
+        self.upcoming_table.setHorizontalHeaderLabels(["Nazwa zadania", "Priorytet", "Termin"])
+        self.upcoming_table.setRowCount(0)
+        self.upcoming_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.upcoming_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.upcoming_table.verticalHeader().setVisible(False)
+        self.upcoming_table.setAlternatingRowColors(True)
+        self.upcoming_table.verticalHeader().setDefaultSectionSize(44)
 
         self.stacked_widget = QStackedWidget()
         self.stacked_widget.addWidget(self.content_widget)
@@ -442,6 +559,18 @@ class MainWindow(QMainWindow):
 
         self.completed_count_label = QLabel()
         self.completed_count_label.setObjectName("taskCount")
+
+        self.progress_title = QLabel("Postep realizacji zadan")
+        self.progress_title.setObjectName("progressTitle")
+
+        self.progress_description = QLabel("Ukonczono 0 z 0 zadan")
+        self.progress_description.setObjectName("progressDescription")
+
+        self.progress_percentage = QLabel("0%")
+        self.progress_percentage.setObjectName("progressPercentage")
+
+        self.upcoming_title = QLabel("Najblizsze terminy")
+        self.upcoming_title.setObjectName("upcomingTitle")
 
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText("Szukaj zadania...")
@@ -545,6 +674,20 @@ class MainWindow(QMainWindow):
         self.sort_input.setMinimumWidth(160)
         self.sort_input.currentTextChanged.connect(self.refresh_table)
 
+        self.total_card = StatisticsCard("Wszystkie zadania", color="#2563eb", icon_name="fa5s.tasks")
+
+        self.active_card = StatisticsCard("Aktywne", color="#d97706", icon_name="fa5s.clock")
+
+        self.completed_card = StatisticsCard("Ukonczone", color="#16a34a", icon_name="fa5s.check-circle")
+
+        self.overdue_card = StatisticsCard("Po terminie", color="#dc2626", icon_name="fa5s.exclamation-circle")
+
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setRange(0, 100)
+        self.progress_bar.setValue(0)
+        self.progress_bar.setFixedHeight(16)
+        self.progress_bar.setTextVisible(False)
+
         self.filters_layout = QHBoxLayout()
         self.filters_layout.addWidget(self.search_input)
         self.filters_layout.addWidget(self.priority_filter)
@@ -588,8 +731,18 @@ class MainWindow(QMainWindow):
         self.calendar_layout.addWidget(self.calendar_tasks_label)
         self.calendar_layout.addWidget(self.calendar_tasks_table)
 
+        self.statistics_layout = QGridLayout()
+        self.statistics_layout.setSpacing(15)
+        self.statistics_layout.addWidget(self.total_card, 0, 0)
+        self.statistics_layout.addWidget(self.active_card, 0, 1)
+        self.statistics_layout.addWidget(self.completed_card, 1, 0)
+        self.statistics_layout.addWidget(self.overdue_card, 1, 1)
+
         self.dashboard_layout = QVBoxLayout(self.dashboard_widget)
         self.dashboard_layout.addWidget(self.dashboard_title)
+        self.dashboard_layout.addLayout(self.statistics_layout)
+        self.dashboard_layout.addWidget(self.progress_widget)
+        self.dashboard_layout.addWidget(self.upcoming_widget)
         self.dashboard_layout.addStretch()
 
         self.completed_layout = QVBoxLayout(self.completed_widget)
@@ -600,6 +753,24 @@ class MainWindow(QMainWindow):
         self.settings_layout = QVBoxLayout(self.settings_widget)
         self.settings_layout.addWidget(self.settings_title)
         self.settings_layout.addStretch()
+
+        self.progress_info_layout = QHBoxLayout()
+        self.progress_info_layout.addWidget(self.progress_description)
+        self.progress_info_layout.addStretch()
+        self.progress_info_layout.addWidget(self.progress_percentage)
+
+        self.progress_layout = QVBoxLayout(self.progress_widget)
+        self.progress_layout.setContentsMargins(20, 16, 20 ,16)
+        self.progress_layout.setSpacing(12)
+        self.progress_layout.addWidget(self.progress_title)
+        self.progress_layout.addLayout(self.progress_info_layout)
+        self.progress_layout.addWidget(self.progress_bar)
+
+        self.upcoming_layout = QVBoxLayout(self.upcoming_widget)
+        self.upcoming_layout.setContentsMargins(20, 16, 20, 16)
+        self.upcoming_layout.setSpacing(12)
+        self.upcoming_layout.addWidget(self.upcoming_title)
+        self.upcoming_layout.addWidget(self.upcoming_table)
 
         self.main_layout = QHBoxLayout(self.central_widget)
         self.main_layout.setContentsMargins(30, 20, 30 ,20)

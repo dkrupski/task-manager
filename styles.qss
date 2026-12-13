@@ -219,3 +219,66 @@ QWidget#sidebar QPushButton:checked {
     font-weight: bold;
 }
 
+QWidget#statisticsCard {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+QLabel#statisticsTitle {
+    font-size: 14px;
+    font-weight: normal;
+    color: #64748b;
+}
+
+QLabel#statisticsValue {
+    font-size: 36px;
+    font-weight: bold;
+    color: #0f172a;
+}
+
+QWidget#progressCard {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+QLabel#progressTitle {
+    font-size: 20px;
+    font-weight: bold;
+    color: #0f172a;
+}
+
+QLabel#progressDescription {
+    font-size: 14px;
+    color: #64748b;
+}
+
+QLabel#progressPercentage {
+    font-size: 20px;
+    font-weight: bold;
+    color: #16a34a;
+}
+
+QProgressBar {
+    background-color: #e2e8f0;
+    border: none;
+    border-radius: 8px;
+}
+
+QProgressBar::chunk {
+    background-color: #16a34a;
+    border-radius: 8px;
+}
+
+QWidget#upcomingCard {
+    background-color: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+}
+
+QLabel#upcomingTitle {
+    font-size: 20px;
+    font-weight: bold;
+    color: #0f172a;
+}
