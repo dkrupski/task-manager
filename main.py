@@ -9,6 +9,8 @@ from task_dialog import TaskDialog
 from datetime import date
 from statistics_card import StatisticsCard
 from task_service import TaskService
+import sqlite3
+import logging
 
 
 class MainWindow(QMainWindow):
@@ -30,11 +32,21 @@ class MainWindow(QMainWindow):
         dialog = TaskDialog(self)
 
         if dialog.exec() == QDialog.DialogCode.Accepted:
-            task = dialog.get_task()
 
-            self.service.add_task(task)
+            try:
+                task = dialog.get_task()
+                self.service.add_task(task)
 
-            self.refresh_table()
+            except ValueError as error:
+                logging.warning("Nieprawidlowe dane podczas dodawania zadania")
+                self.show_error(str(error))
+
+            except sqlite3.Error:
+                logging.exception("Blad SQLite podczas dodawania zadania")
+                self.show_error("Nie udalo sie zapisac zadania")
+
+            else:
+                self.refresh_table()
 
     def refresh_table(self):
 
@@ -92,11 +104,22 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Blad", "Wybierz zadanie do edycji!")
         else:
             dialog = TaskDialog(self, task)
-            if dialog.exec() == QDialog.DialogCode.Accepted:
-                updated_task = dialog.get_task()
-                self.service.edit_task(task, updated_task)
 
-                self.refresh_table()
+            if dialog.exec() == QDialog.DialogCode.Accepted:
+                try:
+                    updated_task = dialog.get_task()
+                    self.service.edit_task(task, updated_task)
+
+                except ValueError as error:
+                    logging.warning("Nieprawidlowe dane podczas edycji zadania")
+                    self.show_error(str(error))
+
+                except sqlite3.Error:
+                    logging.exception("Blad SQLite podczas edycji zadania")
+                    self.show_error("Nie udalo sie zapisac zmian")
+
+                else:
+                    self.refresh_table()
 
     def delete_task(self):
 
@@ -111,8 +134,15 @@ class MainWindow(QMainWindow):
                                           QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                                           QMessageBox.StandardButton.No)
             if answer == QMessageBox.StandardButton.Yes:
-                self.service.delete_task(task)
-                self.refresh_table()
+                try:
+                    self.service.delete_task(task)
+
+                except sqlite3.Error:
+                    logging.exception("Blad SQLite podczas usuwania zadania")
+                    self.show_error("Nie udalo sie usunac zadania")
+
+                else:
+                    self.refresh_table()
                 
     def change_task_status(self):
 
@@ -134,9 +164,19 @@ class MainWindow(QMainWindow):
                 False
             )
             if ok:
-                self.service.change_task_status(task, new_status)
+                try:
+                    self.service.change_task_status(task, new_status)
 
-                self.refresh_table()
+                except ValueError as error:
+                    logging.warning("Nieprawidlowe dane podczas zmiany statusu")
+                    self.show_error(str(error))
+
+                except sqlite3.Error:
+                    logging.exception("Blad SQLite podczas zmiany statusu")
+                    self.show_error("Nie udalo sie zmienic statusu")
+
+                else:
+                    self.refresh_table()
 
     def change_task_priority(self):
 
@@ -158,13 +198,25 @@ class MainWindow(QMainWindow):
                 False
             )
             if ok:
-                self.service.change_task_priority(task, new_priority)
+                try:
+                    self.service.change_task_priority(task, new_priority)
 
-                self.refresh_table()
+                except ValueError as error:
+                    logging.warning("Nieprawidlowe dane podczas zmiany priorytetu")
+                    self.show_error(str(error))
+
+                except sqlite3.Error:
+                    logging.exception("Blad SQLite podczas zmiany priorytetu")
+                    self.show_error("Nie udalo sie zmienic priorytetu")
+
+                else:
+                    self.refresh_table()
 
     def closeEvent(self, event):
 
         self.service.close()
+
+        logging.info("Zamknieto aplikacje Task Manager")
         
         super().closeEvent(event)
 
@@ -331,6 +383,10 @@ class MainWindow(QMainWindow):
         self.progress_description.setText(f"Ukonczono {statistics['completed']} z {statistics['total']} zadan")
 
         self.refresh_upcoming_tasks()
+
+    def show_error(self, message):
+
+        QMessageBox.critical(self, "Blad", message)
 
     def setup_ui(self):
 
@@ -670,6 +726,17 @@ class MainWindow(QMainWindow):
 
 
 if __name__ == "__main__":
+
+    logging.basicConfig(
+        level=logging.INFO,
+        filename="task_manager.log",
+        encoding="utf-8",
+        format="%(asctime)s | %(levelname)s | %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S"
+    )
+
+    logging.info("Uruchomiono aplikacje Task Manager")
+
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
 

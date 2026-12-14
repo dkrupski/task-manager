@@ -17,3 +17,6 @@ __pycache__/
 # Build files
 build/
 dist/
+
+# Log files
+*.log

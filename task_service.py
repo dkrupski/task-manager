@@ -1,5 +1,6 @@
 from database import Database
 from datetime import date
+from task import Task
 
 class TaskService():
 
@@ -156,12 +157,15 @@ class TaskService():
 
     def edit_task(self, task, updated_task):
 
-        task.title = updated_task.title
+        updated_task.task_id = task.task_id
+        updated_task.change_status(task.get_status())
+
+        self.db.update_task(updated_task)
+
+        task.change_title(updated_task.title)
         task.description = updated_task.description
         task.change_priority(updated_task.get_priority())
-        task.deadline = updated_task.deadline
-
-        self.db.update_task(task)
+        task.change_deadline(updated_task.deadline)
 
     def delete_task(self, task):
 
@@ -170,10 +174,31 @@ class TaskService():
 
     def change_task_status(self, task, new_status):
 
+        updated_task = Task(
+            title=task.title,
+            description=task.description,
+            priority=task.get_priority(),
+            status=new_status,
+            deadline=task.deadline,
+            task_id=task.task_id
+        )
+
+        self.db.update_task(updated_task)
+
         task.change_status(new_status)
-        self.db.update_task(task)
 
     def change_task_priority(self, task, new_priority):
 
+        updated_task = Task(
+            title=task.title,
+            description=task.description,
+            priority=new_priority,
+            status=task.get_status(),
+            deadline=task.deadline,
+            task_id=task.task_id
+        )
+
+        self.db.update_task(updated_task)
+
         task.change_priority(new_priority)
-        self.db.update_task(task)
+        

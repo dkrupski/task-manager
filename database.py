@@ -32,13 +32,18 @@ class Database():
 
     def add_task(self, task):
 
-        self.cursor.execute("INSERT INTO tasks (title, description, priority, status, deadline) VALUES (?, ?, ?, ?, ?)",
-                            (task.title, task.description, task.get_priority(), task.get_status(), task.deadline)
-        )
-        self.connection.commit()
-        task_id = self.cursor.lastrowid
+        try:
+            self.cursor.execute("INSERT INTO tasks (title, description, priority, status, deadline) VALUES (?, ?, ?, ?, ?)",
+                                (task.title, task.description, task.get_priority(), task.get_status(), task.deadline)
+            )
+            self.connection.commit()
+            task_id = self.cursor.lastrowid
 
-        return task_id
+            return task_id
+
+        except sqlite3.Error:
+            self.connection.rollback()
+            raise
 
     def get_tasks(self):
 
@@ -62,23 +67,34 @@ class Database():
 
     def update_task(self, task):
 
-        self.cursor.execute("""
-            UPDATE tasks
-            SET title=?,
-                description=?,
-                priority=?,
-                status=?,
-                deadline=?
-            WHERE id=?;
-            """,
-            (task.title, task.description, task.get_priority(), task.get_status(), task.deadline, task.task_id)
-            )
-        self.connection.commit()
+        try:
+            self.cursor.execute("""
+                UPDATE tasks
+                SET title=?,
+                    description=?,
+                    priority=?,
+                    status=?,
+                    deadline=?
+                WHERE id=?;
+                """,
+                (task.title, task.description, task.get_priority(), task.get_status(), task.deadline, task.task_id)
+                )
+            
+            self.connection.commit()
+
+        except sqlite3.Error:
+            self.connection.rollback()
+            raise
 
     def delete_task(self, task_id):
 
-        self.cursor.execute("DELETE FROM tasks WHERE id=?", (task_id,))
-        self.connection.commit()
+        try:
+            self.cursor.execute("DELETE FROM tasks WHERE id=?", (task_id,))
+            self.connection.commit()
+
+        except sqlite3.Error:
+            self.connection.rollback()
+            raise
 
 if __name__ == "__main__":
     db = Database(":memory:")
