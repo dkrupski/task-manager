@@ -1,7 +1,20 @@
-from PySide6.QtWidgets import QDialog, QLabel, QVBoxLayout, QLineEdit, QTextEdit, QComboBox, QCheckBox, QDateEdit, QPushButton, QHBoxLayout, QMessageBox
 from PySide6.QtCore import QDate
-from task import Task
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDateEdit,
+    QDialog,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPushButton,
+    QTextEdit,
+    QVBoxLayout,
+)
+
 from constants import PRIORITIES
+from task import Task
 
 
 class TaskDialog(QDialog):

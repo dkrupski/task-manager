@@ -8,11 +8,11 @@ from PySide6.QtCore import (
     QDate,
     QSize,
     Qt,
-    )
+)
 from PySide6.QtGui import (
     QColor,
     QTextCharFormat,
-    )
+)
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -35,7 +35,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
-    )
+)
 import qtawesome as qta
 
 from constants import (
@@ -43,7 +43,7 @@ from constants import (
     PRIORITIES,
     PRIORITY_COLORS,
     STATUSES,
-    )
+)
 from statistics_card import StatisticsCard
 from task_dialog import TaskDialog
 from task_service import TaskService

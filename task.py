@@ -1,10 +1,12 @@
 from datetime import date
+
 from constants import (
-    PRIORITIES,
-    STATUSES,
     DEFAULT_PRIORITY,
     DEFAULT_STATUS,
-    STATUS_COMPLETED)
+    PRIORITIES,
+    STATUS_COMPLETED,
+    STATUSES,
+)
 
 
 class Task:

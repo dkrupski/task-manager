@@ -1,13 +1,16 @@
-from database import Database
 from datetime import date
-from task import Task
+
 from constants import (
+    FILTER_ALL,
     PRIORITY_ORDER,
-    STATUS_ORDER,
-    STATUS_NEW,
-    STATUS_IN_PROGRESS,
     STATUS_COMPLETED,
-    FILTER_ALL)
+    STATUS_IN_PROGRESS,
+    STATUS_NEW,
+    STATUS_ORDER,
+)
+from database import Database
+from task import Task
+
 
 class TaskService():
 
