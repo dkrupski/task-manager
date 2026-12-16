@@ -1,6 +1,7 @@
 from PySide6.QtWidgets import QDialog, QLabel, QVBoxLayout, QLineEdit, QTextEdit, QComboBox, QCheckBox, QDateEdit, QPushButton, QHBoxLayout, QMessageBox
 from PySide6.QtCore import QDate
 from task import Task
+from constants import PRIORITIES
 
 
 class TaskDialog(QDialog):
@@ -29,7 +30,7 @@ class TaskDialog(QDialog):
         self.description_input.setPlaceholderText("Wpisz opis zadania...")
 
         self.priority_input = QComboBox()
-        self.priority_input.addItems(["Niski", "Sredni", "Wysoki"])
+        self.priority_input.addItems(PRIORITIES)
 
         self.deadline_checkbox = QCheckBox("Ustaw termin wykonania")
 

@@ -1,6 +1,13 @@
 from database import Database
 from datetime import date
 from task import Task
+from constants import (
+    PRIORITY_ORDER,
+    STATUS_ORDER,
+    STATUS_NEW,
+    STATUS_IN_PROGRESS,
+    STATUS_COMPLETED,
+    FILTER_ALL)
 
 class TaskService():
 
@@ -18,7 +25,7 @@ class TaskService():
 
         self.db.close()
 
-    def filter_tasks(self, search_text="", priority="Wszystkie", status="Wszystkie"):
+    def filter_tasks(self, search_text="", priority=FILTER_ALL, status=FILTER_ALL):
 
         search_text = search_text.strip().lower()
 
@@ -28,9 +35,9 @@ class TaskService():
 
             matches_search = search_text in task.title.lower()
 
-            matches_priority = priority == "Wszystkie" or task.get_priority() == priority
+            matches_priority = priority == FILTER_ALL or task.get_priority() == priority
 
-            matches_status = status == "Wszystkie" or task.get_status() == status
+            matches_status = status == FILTER_ALL or task.get_status() == status
 
             if matches_search and matches_priority and matches_status:
                 filtered_tasks.append(task)
@@ -39,18 +46,6 @@ class TaskService():
 
     def sort_tasks(self, tasks, sort_by="Domyslnie"):
 
-        priority_order = {
-            "Niski": 1,
-            "Sredni": 2,
-            "Wysoki": 3
-        }
-
-        status_order = {
-            "Nowe": 1,
-            "W trakcie": 2,
-            "Gotowe": 3
-        }
-
         if sort_by == "Nazwa A-Z":
             tasks = sorted(tasks, key=lambda task: task.title.lower())
 
@@ -58,13 +53,13 @@ class TaskService():
             tasks = sorted(tasks, key=lambda task: task.title.lower(), reverse=True)
 
         elif sort_by == "Priorytet rosnaco":
-            tasks = sorted(tasks, key=lambda task: priority_order[task.get_priority()])
+            tasks = sorted(tasks, key=lambda task: PRIORITY_ORDER[task.get_priority()])
 
         elif sort_by == "Priorytet malejaco":
-            tasks = sorted(tasks, key=lambda task: priority_order[task.get_priority()], reverse=True)
+            tasks = sorted(tasks, key=lambda task: PRIORITY_ORDER[task.get_priority()], reverse=True)
 
         elif sort_by == "Status":
-            tasks = sorted(tasks, key=lambda task: status_order[task.get_status()])
+            tasks = sorted(tasks, key=lambda task: STATUS_ORDER[task.get_status()])
 
         elif sort_by in ["Termin rosnaco", "Termin malejaco"]:
                     
@@ -97,7 +92,7 @@ class TaskService():
         overdue = 0
 
         for task in self.tasks:
-            if task.get_status() in ["Nowe", "W trakcie"]:
+            if task.get_status() in [STATUS_NEW, STATUS_IN_PROGRESS]:
                 active += 1
             else:
                 completed += 1
@@ -131,7 +126,7 @@ class TaskService():
         today = date.today()
 
         for task in self.tasks:
-            if task.deadline is not None and task.get_status() != "Gotowe":
+            if task.deadline is not None and task.get_status() != STATUS_COMPLETED:
                 data = date.fromisoformat(task.deadline)
                 if data >= today:
                     tasks.append(task)
@@ -201,4 +196,33 @@ class TaskService():
         self.db.update_task(updated_task)
 
         task.change_priority(new_priority)
-        
+
+    def get_completed_tasks(self):
+
+        completed_tasks = []
+
+        for task in self.tasks:
+            if task.get_status() == STATUS_COMPLETED:
+                completed_tasks.append(task)
+
+        return completed_tasks
+
+    def get_tasks_for_date(self, selected_date):
+
+        filtered_tasks = []
+
+        for task in self.tasks:
+            if task.deadline == selected_date:
+                filtered_tasks.append(task)
+
+        return filtered_tasks
+
+    def get_deadline_dates(self):
+
+        deadlines_items = set()
+
+        for task in self.tasks:
+            if task.deadline is not None:
+                deadlines_items.add(task.deadline)
+
+        return deadlines_items

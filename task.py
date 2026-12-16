@@ -1,26 +1,32 @@
 from datetime import date
+from constants import (
+    PRIORITIES,
+    STATUSES,
+    DEFAULT_PRIORITY,
+    DEFAULT_STATUS,
+    STATUS_COMPLETED)
 
 
 class Task:
 
-    def __init__(self, title, description="", priority="Niski", status="Nowe", deadline=None, task_id=None):
+    def __init__(self, title, description="", priority=DEFAULT_PRIORITY, status=DEFAULT_STATUS, deadline=None, task_id=None):
 
         self.change_title(title)
         self.description = description
-        self.__priority = "Niski"
+        self.__priority = DEFAULT_PRIORITY
         self.change_priority(priority)
-        self.__status = "Nowe"
+        self.__status = DEFAULT_STATUS
         self.change_status(status)
         self.change_deadline(deadline)
         self.task_id = task_id
 
     def complete(self):
 
-        self.change_status("Gotowe")
+        self.change_status(STATUS_COMPLETED)
 
     def change_priority(self, new_priority):
 
-        if new_priority not in ["Niski", "Sredni", "Wysoki"]:
+        if new_priority not in PRIORITIES:
 
             raise ValueError("Nieprawidlowy priorytet")
 
@@ -32,7 +38,7 @@ class Task:
 
     def change_status(self, new_status):
 
-        if new_status not in ["Nowe", "W trakcie", "Gotowe"]:
+        if new_status not in STATUSES:
 
             raise ValueError("Nieprawidlowy status")
 
@@ -49,7 +55,7 @@ class Task:
 
         if self.deadline is None:
             return False
-        elif self.get_status() == "Gotowe":
+        elif self.get_status() == STATUS_COMPLETED:
             return False
         
         formatted_date = date.fromisoformat(self.deadline)

@@ -1,16 +1,58 @@
-import sys
-from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QLabel, QPushButton, QLineEdit, QMessageBox,
-                                QVBoxLayout, QHBoxLayout, QDialog, QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView,
-                                QInputDialog, QStackedWidget, QCalendarWidget, QComboBox, QButtonGroup, QGridLayout, QProgressBar)
-from PySide6.QtGui import QColor, QTextCharFormat
-from PySide6.QtCore import QDate, Qt, QSize
-import qtawesome as qta
-from task_dialog import TaskDialog
 from datetime import date
-from statistics_card import StatisticsCard
-from task_service import TaskService
-import sqlite3
 import logging
+from pathlib import Path
+import sqlite3
+import sys
+
+from PySide6.QtCore import (
+    QDate,
+    QSize,
+    Qt,
+    )
+from PySide6.QtGui import (
+    QColor,
+    QTextCharFormat,
+    )
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QButtonGroup,
+    QCalendarWidget,
+    QComboBox,
+    QDialog,
+    QGridLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QStackedWidget,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+    )
+import qtawesome as qta
+
+from constants import (
+    FILTER_ALL,
+    PRIORITIES,
+    PRIORITY_COLORS,
+    STATUSES,
+    )
+from statistics_card import StatisticsCard
+from task_dialog import TaskDialog
+from task_service import TaskService
+
+
+BASE_DIR = Path(__file__).resolve().parent
+STYLES_PATH = BASE_DIR / "styles.qss"
+DATABASE_PATH = BASE_DIR / "tasks.db"
+LOG_PATH = BASE_DIR / "task_manager.log"
 
 
 class MainWindow(QMainWindow):
@@ -22,7 +64,7 @@ class MainWindow(QMainWindow):
         self.resize(1200, 800)
         self.setMinimumSize(900, 600)
 
-        self.service = TaskService()
+        self.service = TaskService(DATABASE_PATH)
 
         self.setup_ui()
         self.refresh_table()
@@ -50,12 +92,6 @@ class MainWindow(QMainWindow):
 
     def refresh_table(self):
 
-        priority_colors = {
-                        "Niski": "#16a34a",
-                        "Sredni": "#d97706",
-                        "Wysoki": "#dc2626"
-                    }
-
         selected_priority = self.priority_filter.currentText()
         selected_status = self.status_filter.currentText()
         selected_sort = self.sort_input.currentText()
@@ -76,23 +112,17 @@ class MainWindow(QMainWindow):
             title_item.setData(Qt.ItemDataRole.UserRole, task.task_id)
             self.tasks_table.setItem(row, 0, title_item)
 
-            priority_item = QTableWidgetItem(task.get_priority())
-            priority_item.setForeground(QColor(priority_colors[task.get_priority()]))
+            priority_item = self.create_priority_item(task.get_priority())
             self.tasks_table.setItem(row, 1, priority_item)
 
             self.tasks_table.setItem(row, 2, QTableWidgetItem(task.get_status()))
 
-            if task.deadline is None:
-                self.tasks_table.setItem(row, 3, QTableWidgetItem("-"))
-            else:
-                data = date.fromisoformat(task.deadline)
-                formatted_date = data.strftime("%d.%m.%Y")
-                deadline_item = QTableWidgetItem(formatted_date)
-                if task.is_overdue():
-                    overdue_count += 1
-                    deadline_item.setForeground(QColor("#dc2626"))
-                    deadline_item.setText(f"{formatted_date} (Po terminie)")
-                self.tasks_table.setItem(row, 3, deadline_item)
+            deadline_item = self.create_deadline_item(task)
+
+            if task.is_overdue():
+                overdue_count += 1
+
+            self.tasks_table.setItem(row, 3, deadline_item)
 
         self.tasks_count_label.setText(f"Wyswietlono {len(filtered_tasks)} z {len(self.service.get_tasks())} zadan | Po terminie: {overdue_count}")
 
@@ -146,20 +176,18 @@ class MainWindow(QMainWindow):
                 
     def change_task_status(self):
 
-        statuses = ["Nowe", "W trakcie", "Gotowe"]
-
         task = self.get_selected_task()
 
         if task is None:
             QMessageBox.warning(self, "Blad", "Wybierz zadanie do zmiany statusu!")
         else:
             current_status = task.get_status()
-            index = statuses.index(current_status)
+            index = STATUSES.index(current_status)
             new_status, ok = QInputDialog.getItem(
                 self,
                 "Wybor statusu",
                 "Wybierz status",
-                statuses,
+                list(STATUSES),
                 index,
                 False
             )
@@ -180,20 +208,18 @@ class MainWindow(QMainWindow):
 
     def change_task_priority(self):
 
-        priorities = ["Niski", "Sredni", "Wysoki"]
-
         task = self.get_selected_task()
 
         if task is None:
             QMessageBox.warning(self, "Blad", "Wybierz zadanie do zmiany priorytetu!")
         else:
             current_priority = task.get_priority()
-            index = priorities.index(current_priority)
+            index = PRIORITIES.index(current_priority)
             new_priority, ok = QInputDialog.getItem(
                 self,
                 "Wybor priorytetu",
                 "Wybierz priorytet",
-                priorities,
+                list(PRIORITIES),
                 index,
                 False
             )
@@ -251,11 +277,7 @@ class MainWindow(QMainWindow):
 
         self.calendar_tasks_label.setText(f"Zadania na dzien {formatted_date}")
 
-        filtered_tasks = []
-
-        for task in self.service.get_tasks():
-            if task.deadline == selected_date:
-                filtered_tasks.append(task)
+        filtered_tasks = self.service.get_tasks_for_date(selected_date)
 
         self.calendar_tasks_table.setRowCount(0)
 
@@ -273,12 +295,12 @@ class MainWindow(QMainWindow):
         date_format.setBackground(QColor("#dbeafe"))
         date_format.setForeground(QColor("#1d4ed8"))
 
-        for task in self.service.get_tasks():
-            if task.deadline is not None:
-                formatted_date = QDate.fromString(task.deadline, "yyyy-MM-dd")
+        deadline_items = self.service.get_deadline_dates()
+        for deadline_item in deadline_items:
+            formatted_date = QDate.fromString(deadline_item, "yyyy-MM-dd")
 
-                if formatted_date.isValid():
-                    self.calendar.setDateTextFormat(formatted_date, date_format)
+            if formatted_date.isValid():
+                self.calendar.setDateTextFormat(formatted_date, date_format)
 
     def search_tasks(self):
 
@@ -299,22 +321,12 @@ class MainWindow(QMainWindow):
     def reset_filters(self):
 
         self.search_input.clear()
-        self.priority_filter.setCurrentText("Wszystkie")
-        self.status_filter.setCurrentText("Wszystkie")
+        self.priority_filter.setCurrentText(FILTER_ALL)
+        self.status_filter.setCurrentText(FILTER_ALL)
 
     def refresh_completed_tasks(self):
 
-        completed_tasks = []
-
-        priority_colors = {
-                            "Niski": "#16a34a",
-                            "Sredni": "#d97706",
-                            "Wysoki": "#dc2626"
-                            }
-
-        for task in self.service.get_tasks():
-            if task.get_status() == "Gotowe":
-                completed_tasks.append(task)
+        completed_tasks = self.service.get_completed_tasks()
 
         self.completed_table.setRowCount(0)
 
@@ -324,29 +336,17 @@ class MainWindow(QMainWindow):
 
             self.completed_table.setItem(row, 0, QTableWidgetItem(task.title))
 
-            priority_item = QTableWidgetItem(task.get_priority())
-            priority_item.setForeground(QColor(priority_colors[task.get_priority()]))
+            priority_item = self.create_priority_item(task.get_priority())
             self.completed_table.setItem(row, 1, priority_item)
             
             self.completed_table.setItem(row, 2, QTableWidgetItem(task.get_status()))
 
-            if task.deadline is None:
-                self.completed_table.setItem(row, 3, QTableWidgetItem("-"))
-            else:
-                data = date.fromisoformat(task.deadline)
-                formatted_date = data.strftime("%d.%m.%Y")
-                deadline_item = QTableWidgetItem(formatted_date)
-                self.completed_table.setItem(row, 3, deadline_item)
+            deadline_item = self.create_deadline_item(task)
+            self.completed_table.setItem(row, 3, deadline_item)
 
         self.completed_count_label.setText(f"Liczba ukonczonych zadan: {len(completed_tasks)}")
 
     def refresh_upcoming_tasks(self):
-
-        priority_colors = {
-                "Niski": "#16a34a",
-                "Sredni": "#d97706",
-                "Wysoki": "#dc2626"
-            }
 
         tasks = self.service.get_upcoming_tasks()
 
@@ -357,13 +357,11 @@ class MainWindow(QMainWindow):
 
             self.upcoming_table.setItem(row, 0, QTableWidgetItem(task.title))
 
-            priority_item = QTableWidgetItem(task.get_priority())
-            priority_item.setForeground(QColor(priority_colors[task.get_priority()]))
+            priority_item = self.create_priority_item(task.get_priority())
             self.upcoming_table.setItem(row, 1, priority_item)
 
-            data = date.fromisoformat(task.deadline)
-            formatted_date = data.strftime("%d.%m.%Y")
-            self.upcoming_table.setItem(row, 2, QTableWidgetItem(formatted_date))
+            deadline_item = self.create_deadline_item(task)
+            self.upcoming_table.setItem(row, 2, deadline_item)
 
     def refresh_dashboard(self):
 
@@ -387,6 +385,42 @@ class MainWindow(QMainWindow):
     def show_error(self, message):
 
         QMessageBox.critical(self, "Blad", message)
+
+    def create_priority_item(self, priority):
+
+        priority_item = QTableWidgetItem(priority)
+        priority_item.setForeground(QColor(PRIORITY_COLORS[priority]))
+
+        return priority_item
+
+    def format_date(self, deadline):
+
+        if deadline is None:
+            return "-"
+
+        data = date.fromisoformat(deadline)
+        formatted_date = data.strftime("%d.%m.%Y")
+
+        return formatted_date
+
+    def create_deadline_item(self, task):
+
+        formatted_date = self.format_date(task.deadline)
+        deadline_item = QTableWidgetItem(formatted_date)
+
+        if task.is_overdue():
+            deadline_item.setForeground(QColor("#dc2626"))
+            deadline_item.setText(f"{formatted_date} (Po terminie)")
+
+        return deadline_item
+
+    def configure_table(self, table):
+
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.verticalHeader().setVisible(False)
+        table.setAlternatingRowColors(True)
+        table.verticalHeader().setDefaultSectionSize(44)
 
     def setup_ui(self):
 
@@ -417,47 +451,31 @@ class MainWindow(QMainWindow):
         self.tasks_table.setColumnCount(4)
         self.tasks_table.setRowCount(0)
         self.tasks_table.setHorizontalHeaderLabels(["Nazwa zadania", "Priorytet", "Status", "Termin"])
-        self.tasks_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.tasks_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tasks_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tasks_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.tasks_table.verticalHeader().setVisible(False)
-        self.tasks_table.setAlternatingRowColors(True)
-        self.tasks_table.verticalHeader().setDefaultSectionSize(44)
+        self.configure_table(self.tasks_table)
         
         self.calendar_tasks_table = QTableWidget()
         self.calendar_tasks_table.setColumnCount(3)
         self.calendar_tasks_table.setRowCount(0)
         self.calendar_tasks_table.setHorizontalHeaderLabels(["Nazwa zadania", "Priorytet", "Status"])
-        self.calendar_tasks_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.calendar_tasks_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.calendar_tasks_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.calendar_tasks_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.calendar_tasks_table.verticalHeader().setVisible(False)
-        self.calendar_tasks_table.setAlternatingRowColors(True)
-        self.calendar_tasks_table.verticalHeader().setDefaultSectionSize(44)
+        self.configure_table(self.calendar_tasks_table)
 
         self.completed_table = QTableWidget()
         self.completed_table.setColumnCount(4)
         self.completed_table.setHorizontalHeaderLabels(["Nazwa zadania", "Priorytet", "Status", "Termin"])
         self.completed_table.setRowCount(0)
-        self.completed_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.completed_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.completed_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.completed_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-        self.completed_table.verticalHeader().setVisible(False)
-        self.completed_table.setAlternatingRowColors(True)
-        self.completed_table.verticalHeader().setDefaultSectionSize(44)
+        self.configure_table(self.completed_table)
 
         self.upcoming_table = QTableWidget()
         self.upcoming_table.setColumnCount(3)
         self.upcoming_table.setHorizontalHeaderLabels(["Nazwa zadania", "Priorytet", "Termin"])
         self.upcoming_table.setRowCount(0)
-        self.upcoming_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.upcoming_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-        self.upcoming_table.verticalHeader().setVisible(False)
-        self.upcoming_table.setAlternatingRowColors(True)
-        self.upcoming_table.verticalHeader().setDefaultSectionSize(44)
+        self.configure_table(self.upcoming_table)
 
         self.stacked_widget = QStackedWidget()
         self.stacked_widget.addWidget(self.content_widget)
@@ -594,13 +612,13 @@ class MainWindow(QMainWindow):
         self.reset_filters_button.clicked.connect(self.reset_filters)
 
         self.priority_filter = QComboBox()
-        self.priority_filter.addItems(["Wszystkie", "Niski", "Sredni", "Wysoki"])
+        self.priority_filter.addItems([FILTER_ALL] + list(PRIORITIES))
         self.priority_filter.setFixedHeight(40)
         self.priority_filter.setMinimumWidth(120)
         self.priority_filter.currentTextChanged.connect(self.refresh_table)
 
         self.status_filter = QComboBox()
-        self.status_filter.addItems(["Wszystkie", "Nowe", "W trakcie", "Gotowe"])
+        self.status_filter.addItems([FILTER_ALL] + list(STATUSES))
         self.status_filter.setFixedHeight(40)
         self.status_filter.setMinimumWidth(120)
         self.status_filter.currentTextChanged.connect(self.refresh_table)
@@ -729,7 +747,7 @@ if __name__ == "__main__":
 
     logging.basicConfig(
         level=logging.INFO,
-        filename="task_manager.log",
+        filename=LOG_PATH,
         encoding="utf-8",
         format="%(asctime)s | %(levelname)s | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S"
@@ -740,8 +758,7 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
 
-    with open("styles.qss", "r") as plik:
-        stylesheet = plik.read()
+    stylesheet = STYLES_PATH.read_text(encoding="utf-8")
 
     app.setStyleSheet(stylesheet)
 
