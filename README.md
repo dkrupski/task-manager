@@ -1,5 +1,7 @@
 # Task Manager
 
+[![Task Manager CI](https://github.com/dkrupski/task-manager/actions/workflows/ci.yml/badge.svg)](https://github.com/dkrupski/task-manager/actions/workflows/ci.yml)
+
 A desktop task management application built with Python, PySide6 and SQLite.
 
 The application provides a graphical interface for organizing tasks,
@@ -117,6 +119,31 @@ Windows (PowerShell):
 ```bash
 pip install -r requirements.txt
 ```
+## Download
+
+Prebuilt applications for Windows and Linux are available
+in the GitHub Releases section.
+
+### Windows
+
+1. Download `TaskManager-Windows-x64.exe`.
+2. Run the executable.
+
+### Linux
+
+1. Download `TaskManager-Linux-x64`.
+2. Grant execution permissions:
+
+   `chmod +x TaskManager-Linux-x64`
+
+3. Run the application:
+
+   `./TaskManager-Linux-x64`
+
+No Python installation is required.
+
+The database and log file are automatically created
+in the application directory, which must be writable.
 
 ## Running the Application
 
@@ -174,3 +201,18 @@ python -m pytest -v
 
 Database tests use isolated SQLite databases to prevent
 modification of application data.
+
+## Continuous Integration and Delivery
+
+The project uses GitHub Actions to automate testing
+and application builds.
+
+The CI/CD pipeline:
+
+- Runs 161 automated tests on Windows and Linux.
+- Builds standalone applications using PyInstaller.
+- Creates downloadable build artifacts.
+- Prevents application builds when tests fail.
+
+Build artifacts are available in the GitHub Actions
+section for 7 days.
