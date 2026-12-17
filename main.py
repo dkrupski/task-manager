@@ -57,14 +57,14 @@ LOG_PATH = BASE_DIR / "task_manager.log"
 
 class MainWindow(QMainWindow):
 
-    def __init__(self):
+    def __init__(self, db_name=DATABASE_PATH):
 
         super().__init__()
         self.setWindowTitle("Task Manager")
         self.resize(1200, 800)
         self.setMinimumSize(900, 600)
 
-        self.service = TaskService(DATABASE_PATH)
+        self.service = TaskService(db_name)
 
         self.setup_ui()
         self.refresh_table()
