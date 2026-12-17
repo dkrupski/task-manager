@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 import pytest
+import sqlite3
 
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import QDialog, QInputDialog, QMessageBox, QStackedWidget
@@ -693,3 +694,270 @@ def test_main_window_empty_completed_tasks(main_window):
 
     assert main_window.completed_table.rowCount() == 0
     assert len(main_window.service.get_tasks()) == 2
+
+@pytest.mark.parametrize("method_name", [
+    "edit_task",
+    "delete_task",
+    "change_task_status",
+    "change_task_priority"
+])
+def test_main_window_operation_without_tasks(main_window, method_name):
+
+    method = getattr(main_window, method_name)
+
+    method()
+
+    assert len(main_window.service.get_tasks()) == 0
+    assert len(main_window.service.db.get_tasks()) == 0
+    assert main_window.tasks_table.rowCount() == 0
+
+@pytest.mark.parametrize("method_name", [
+    "edit_task",
+    "delete_task",
+    "change_task_status",
+    "change_task_priority"
+])
+def test_main_window_operation_without_selection(main_window, method_name):
+
+    task = Task("Python", priority="Niski", status="Nowe")
+
+    main_window.service.add_task(task)
+    main_window.refresh_table()
+
+    main_window.tasks_table.clearSelection()
+    main_window.tasks_table.setCurrentCell(-1, -1)
+
+    assert main_window.get_selected_task() is None
+
+    method = getattr(main_window, method_name)
+
+    method()
+
+    tasks = main_window.service.get_tasks()
+    tasks_db = main_window.service.db.get_tasks()
+
+    for task_list in (tasks, tasks_db):
+
+        assert len(task_list) == 1
+        assert task_list[0].title == "Python"
+        assert task_list[0].get_priority() == "Niski"
+        assert task_list[0].get_status() == "Nowe"
+
+    assert main_window.tasks_table.rowCount() == 1
+
+def test_main_window_task_without_deadline(main_window):
+
+    main_window.service.add_task(Task("Python"))
+
+    main_window.refresh_table()
+
+    assert main_window.tasks_table.item(0, 3).text() == "-"
+
+def test_main_window_overdue_deadline(main_window):
+
+    yesterday = date.today() - timedelta(days=1)
+
+    task = Task(
+        "Python",
+        deadline=yesterday.isoformat()
+    )
+
+    main_window.service.add_task(task)
+    main_window.refresh_table()
+
+    item = main_window.tasks_table.item(0, 3)
+
+    assert item.text() == f"{yesterday.strftime('%d.%m.%Y')} (Po terminie)"
+    assert item.foreground().color().name() == "#dc2626"
+
+def test_main_window_deadline_today(main_window):
+
+    today = date.today()
+
+    task = Task(
+        "Python",
+        deadline=today.isoformat()
+    )
+
+    main_window.service.add_task(task)
+    main_window.refresh_table()
+
+    item = main_window.tasks_table.item(0, 3)
+
+    assert item.text() == today.strftime("%d.%m.%Y")
+
+def test_main_window_completed_overdue_task(main_window):
+
+    yesterday = date.today() - timedelta(days=1)
+
+    task = Task(
+        "Python",
+        status="Gotowe",
+        deadline=yesterday.isoformat()
+    )
+
+    main_window.service.add_task(task)
+    main_window.refresh_table()
+
+    item = main_window.tasks_table.item(0, 3)
+
+    assert item.text() == yesterday.strftime("%d.%m.%Y")
+
+def test_main_window_add_task_database_error(main_window, monkeypatch):
+
+    errors = []
+
+    def fake_exec(dialog):
+        dialog.name_input.setText("Python")
+        return QDialog.DialogCode.Accepted
+
+    def fake_add_task(task):
+        raise sqlite3.OperationalError("Database is locked")
+
+    def fake_show_error(message):
+        errors.append(message)
+
+    monkeypatch.setattr(TaskDialog, "exec", fake_exec)
+    monkeypatch.setattr(main_window.service.db, "add_task", fake_add_task)
+    monkeypatch.setattr(main_window, "show_error", fake_show_error)
+
+    main_window.add_task()
+
+    assert len(errors) == 1
+    assert len(main_window.service.get_tasks()) == 0
+    assert len(main_window.service.db.get_tasks()) == 0
+    assert main_window.tasks_table.rowCount() == 0
+
+def test_main_window_delete_task_database_error(main_window, monkeypatch):
+
+    errors = []
+
+    task = Task("Python")
+
+    main_window.service.add_task(task)
+    main_window.refresh_table()
+    main_window.tasks_table.selectRow(0)
+
+    def fake_question(*args, **kwargs):
+        return QMessageBox.StandardButton.Yes
+
+    def fake_delete_task(task_id):
+        raise sqlite3.OperationalError("Database is locked")
+
+    def fake_show_error(message):
+        errors.append(message)
+
+    monkeypatch.setattr(QMessageBox, "question", fake_question)
+    monkeypatch.setattr(main_window.service.db, "delete_task", fake_delete_task)
+    monkeypatch.setattr(main_window, "show_error", fake_show_error)
+
+    main_window.delete_task()
+
+    assert len(errors) == 1
+    assert len(main_window.service.get_tasks()) == 1
+    assert len(main_window.service.db.get_tasks()) == 1
+    assert main_window.tasks_table.rowCount() == 1
+    assert main_window.tasks_table.item(0, 0).text() == "Python"
+
+def test_main_window_edit_task_database_error(main_window, monkeypatch):
+
+    errors = []
+
+    task = Task(
+        "Python",
+        description="Stary opis",
+        priority="Niski",
+        status="Nowe"
+    )
+
+    main_window.service.add_task(task)
+    main_window.refresh_table()
+    main_window.tasks_table.selectRow(0)
+
+    def fake_exec(dialog):
+        dialog.name_input.setText("Linux")
+        dialog.description_input.setPlainText("Nowy opis")
+        dialog.priority_input.setCurrentText("Wysoki")
+
+        return QDialog.DialogCode.Accepted
+
+    def fake_update_task(task):
+        raise sqlite3.OperationalError("Database is locked")
+
+    monkeypatch.setattr(TaskDialog, "exec", fake_exec)
+    monkeypatch.setattr(main_window.service.db, "update_task", fake_update_task)
+    monkeypatch.setattr(main_window, "show_error", errors.append)
+
+    main_window.edit_task()
+
+    tasks = main_window.service.get_tasks()
+    tasks_db = main_window.service.db.get_tasks()
+    table = main_window.tasks_table
+
+    assert len(errors) == 1
+
+    for task_list in (tasks, tasks_db):
+
+        assert len(task_list) == 1
+        assert task_list[0].title == "Python"
+        assert task_list[0].description == "Stary opis"
+        assert task_list[0].get_priority() == "Niski"
+        assert task_list[0].get_status() == "Nowe"
+
+    assert table.rowCount() == 1
+    assert table.item(0, 0).text() == "Python"
+    assert table.item(0, 1).text() == "Niski"
+
+def test_main_window_change_status_database_error(main_window, monkeypatch):
+
+    errors = []
+
+    task = Task("Python", status="Nowe")
+
+    main_window.service.add_task(task)
+    main_window.refresh_table()
+    main_window.tasks_table.selectRow(0)
+
+    def fake_get_item(*args, **kwargs):
+        return "Gotowe", True
+
+    def fake_update_task(task):
+        raise sqlite3.OperationalError("Database is locked")
+
+    monkeypatch.setattr(QInputDialog, "getItem", fake_get_item)
+    monkeypatch.setattr(main_window.service.db, "update_task", fake_update_task)
+    monkeypatch.setattr(main_window, "show_error", errors.append)
+
+    main_window.change_task_status()
+
+    assert len(errors) == 1
+    assert task.get_status() == "Nowe"
+    assert main_window.service.db.get_tasks()[0].get_status() == "Nowe"
+    assert main_window.tasks_table.item(0, 2).text() == "Nowe"
+
+def test_main_window_change_priority_database_error(main_window, monkeypatch):
+
+    errors = []
+
+    task = Task("Python", priority="Niski")
+
+    main_window.service.add_task(task)
+    main_window.refresh_table()
+    main_window.tasks_table.selectRow(0)
+
+    def fake_get_item(*args, **kwargs):
+        return "Wysoki", True
+
+    def fake_update_task(task):
+        raise sqlite3.OperationalError("Database is locked")
+
+    monkeypatch.setattr(QInputDialog, "getItem", fake_get_item)
+    monkeypatch.setattr(main_window.service.db, "update_task", fake_update_task)
+    monkeypatch.setattr(main_window, "show_error", errors.append)
+
+    main_window.change_task_priority()
+
+    assert len(errors) == 1
+    assert task.get_priority() == "Niski"
+    assert main_window.service.db.get_tasks()[0].get_priority() == "Niski"
+    assert main_window.tasks_table.item(0, 1).text() == "Niski"

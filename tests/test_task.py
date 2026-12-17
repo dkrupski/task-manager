@@ -176,3 +176,44 @@ def test_is_overdue(deadline, status, expected):
     )
 
     assert task.is_overdue() is expected
+
+@pytest.mark.parametrize("title", [
+    " ",
+    "     ",
+    "\t",
+    "\n",
+    " \t\n "
+])
+def test_task_whitespace_title(title):
+
+    with pytest.raises(ValueError):
+        Task(title)
+
+def test_task_title_strip():
+
+    task = Task("   Nauka Pythona   ")
+
+    assert task.title == "Nauka Pythona"
+
+@pytest.mark.parametrize("title", [
+    "Zażółć gęślą jaźń",
+    "Nauka C++",
+    "Python & SQL",
+    "Zadanie #123",
+    "Naprawa pliku (test.py)",
+    "SELECT * FROM tasks;"
+])
+def test_task_special_characters(title):
+
+    task = Task(title)
+
+    assert task.title == title
+
+def test_task_long_title():
+
+    title = "A" * 10000
+
+    task = Task(title)
+
+    assert task.title == title
+    assert len(task.title) == 10000
