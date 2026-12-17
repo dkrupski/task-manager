@@ -701,12 +701,22 @@ def test_main_window_empty_completed_tasks(main_window):
     "change_task_status",
     "change_task_priority"
 ])
-def test_main_window_operation_without_tasks(main_window, method_name):
+def test_main_window_operation_without_tasks(
+    main_window, method_name, monkeypatch
+):
+    warnings = []
+
+    def fake_warning(*args, **kwargs):
+        warnings.append(args)
+        return QMessageBox.StandardButton.Ok
+
+    monkeypatch.setattr(QMessageBox, "warning", fake_warning)
 
     method = getattr(main_window, method_name)
 
     method()
 
+    assert len(warnings) == 1
     assert len(main_window.service.get_tasks()) == 0
     assert len(main_window.service.db.get_tasks()) == 0
     assert main_window.tasks_table.rowCount() == 0
@@ -717,7 +727,16 @@ def test_main_window_operation_without_tasks(main_window, method_name):
     "change_task_status",
     "change_task_priority"
 ])
-def test_main_window_operation_without_selection(main_window, method_name):
+def test_main_window_operation_without_selection(
+    main_window, method_name, monkeypatch
+):
+    warnings = []
+
+    def fake_warning(*args, **kwargs):
+        warnings.append(args)
+        return QMessageBox.StandardButton.Ok
+
+    monkeypatch.setattr(QMessageBox, "warning", fake_warning)
 
     task = Task("Python", priority="Niski", status="Nowe")
 
@@ -735,6 +754,8 @@ def test_main_window_operation_without_selection(main_window, method_name):
 
     tasks = main_window.service.get_tasks()
     tasks_db = main_window.service.db.get_tasks()
+
+    assert len(warnings) == 1
 
     for task_list in (tasks, tasks_db):
 
