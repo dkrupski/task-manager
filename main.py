@@ -50,9 +50,15 @@ from task_service import TaskService
 
 
 BASE_DIR = Path(__file__).resolve().parent
+
+if getattr(sys, "frozen", False):
+    APP_DIR = Path(sys.executable).resolve().parent
+else:
+    APP_DIR = BASE_DIR
+
 STYLES_PATH = BASE_DIR / "styles.qss"
-DATABASE_PATH = BASE_DIR / "tasks.db"
-LOG_PATH = BASE_DIR / "task_manager.log"
+DATABASE_PATH = APP_DIR / "tasks.db"
+LOG_PATH = APP_DIR / "task_manager.log"
 
 
 class MainWindow(QMainWindow):

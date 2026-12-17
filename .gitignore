@@ -20,3 +20,6 @@ dist/
 
 # Log files
 *.log
+
+# PyInstaller generated configuration
+*.spec
